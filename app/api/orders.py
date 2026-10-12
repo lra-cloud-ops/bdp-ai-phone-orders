@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.security import verify_api_key
 from app.db.session import SessionLocal
 from app.models.order import Order
 from app.schemas.order import (
@@ -13,7 +14,11 @@ from app.schemas.order import (
 )
 from app.services.orders import create_order
 
-router = APIRouter(prefix="/orders", tags=["Orders"])
+router = APIRouter(
+    prefix="/orders",
+    tags=["Orders"],
+    dependencies=[Depends(verify_api_key)],
+)
 
 
 def get_db() -> Generator[Session, None, None]:
