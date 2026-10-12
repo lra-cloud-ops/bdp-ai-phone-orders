@@ -1,11 +1,48 @@
+import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
 
+from app.api.orders import get_db
+from app.db.session import Base
 from app.main import app
 
-client = TestClient(app)
+
+@pytest.fixture
+def client():
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+
+    TestingSessionLocal = sessionmaker(
+        bind=engine,
+        autoflush=False,
+        expire_on_commit=False,
+    )
+
+    Base.metadata.create_all(bind=engine)
+
+    def override_get_db():
+        db = TestingSessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+
+    with TestClient(app) as test_client:
+        yield test_client
+
+    app.dependency_overrides.clear()
+    Base.metadata.drop_all(bind=engine)
+    engine.dispose()
 
 
-def test_create_order_success():
+def test_create_order_success(client):
     response = client.post(
         "/orders",
         json={
@@ -27,7 +64,7 @@ def test_create_order_success():
     assert len(data["items"]) == 2
 
 
-def test_create_order_without_items():
+def test_create_order_without_items(client):
     response = client.post(
         "/orders",
         json={
@@ -40,7 +77,7 @@ def test_create_order_without_items():
     assert response.status_code == 422
 
 
-def test_create_order_invalid_order_type():
+def test_create_order_invalid_order_type(client):
     response = client.post(
         "/orders",
         json={
@@ -53,3 +90,51 @@ def test_create_order_invalid_order_type():
     )
 
     assert response.status_code == 422
+
+
+def test_list_orders(client):
+    client.post(
+        "/orders",
+        json={
+            "customer_name": "Juan Pérez",
+            "order_type": "pickup",
+            "items": [
+                {"name": "Hamburguesa clásica", "quantity": 2}
+            ],
+        },
+    )
+
+    response = client.get("/orders")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data) == 1
+    assert data[0]["customer_name"] == "Juan Pérez"
+
+
+def test_get_order_by_id(client):
+    create_response = client.post(
+        "/orders",
+        json={
+            "customer_name": "Juan Pérez",
+            "order_type": "pickup",
+            "items": [
+                {"name": "Hamburguesa clásica", "quantity": 2}
+            ],
+        },
+    )
+
+    order_id = create_response.json()["order_id"]
+
+    response = client.get(f"/orders/{order_id}")
+
+    assert response.status_code == 200
+    assert response.json()["order_id"] == order_id
+    assert response.json()["customer_name"] == "Juan Pérez"
+
+
+def test_get_order_not_found(client):
+    response = client.get("/orders/nonexistent-order-id")
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Pedido no encontrado"

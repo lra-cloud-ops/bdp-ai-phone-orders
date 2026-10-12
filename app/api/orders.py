@@ -1,9 +1,11 @@
 from collections.abc import Generator
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal
+from app.models.order import Order
 from app.schemas.order import OrderCreate, OrderResponse
 from app.services.orders import create_order
 
@@ -18,6 +20,16 @@ def get_db() -> Generator[Session, None, None]:
         db.close()
 
 
+def order_to_response(order: Order) -> OrderResponse:
+    return OrderResponse(
+        order_id=order.id,
+        status=order.status,
+        customer_name=order.customer_name,
+        order_type=order.order_type,
+        items=order.items,
+    )
+
+
 @router.post(
     "",
     response_model=OrderResponse,
@@ -28,3 +40,33 @@ def receive_order(
     db: Session = Depends(get_db),
 ) -> OrderResponse:
     return create_order(db, order)
+
+
+@router.get("", response_model=list[OrderResponse])
+def list_orders(
+    limit: int = Query(default=20, ge=1, le=100),
+    db: Session = Depends(get_db),
+) -> list[OrderResponse]:
+    statement = (
+        select(Order)
+        .order_by(Order.created_at.desc())
+        .limit(limit)
+    )
+    orders = db.scalars(statement).all()
+    return [order_to_response(order) for order in orders]
+
+
+@router.get("/{order_id}", response_model=OrderResponse)
+def get_order(
+    order_id: str,
+    db: Session = Depends(get_db),
+) -> OrderResponse:
+    order = db.get(Order, order_id)
+
+    if order is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Pedido no encontrado",
+        )
+
+    return order_to_response(order)
