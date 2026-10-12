@@ -6,7 +6,11 @@ from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal
 from app.models.order import Order
-from app.schemas.order import OrderCreate, OrderResponse
+from app.schemas.order import (
+    OrderCreate,
+    OrderResponse,
+    OrderStatusUpdate,
+)
 from app.services.orders import create_order
 
 router = APIRouter(prefix="/orders", tags=["Orders"])
@@ -68,5 +72,29 @@ def get_order(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Pedido no encontrado",
         )
+
+    return order_to_response(order)
+
+
+@router.patch(
+    "/{order_id}/status",
+    response_model=OrderResponse,
+)
+def update_order_status(
+    order_id: str,
+    payload: OrderStatusUpdate,
+    db: Session = Depends(get_db),
+) -> OrderResponse:
+    order = db.get(Order, order_id)
+
+    if order is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Pedido no encontrado",
+        )
+
+    order.status = payload.status
+    db.commit()
+    db.refresh(order)
 
     return order_to_response(order)

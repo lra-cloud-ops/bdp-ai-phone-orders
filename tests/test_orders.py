@@ -138,3 +138,58 @@ def test_get_order_not_found(client):
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Pedido no encontrado"
+
+def test_update_order_status(client):
+    create_response = client.post(
+        "/orders",
+        json={
+            "customer_name": "Juan Pérez",
+            "order_type": "pickup",
+            "items": [
+                {"name": "Hamburguesa clásica", "quantity": 2}
+            ],
+        },
+    )
+
+    order_id = create_response.json()["order_id"]
+
+    response = client.patch(
+        f"/orders/{order_id}/status",
+        json={"status": "confirmed"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["order_id"] == order_id
+    assert response.json()["status"] == "confirmed"
+
+
+def test_update_order_status_not_found(client):
+    response = client.patch(
+        "/orders/nonexistent-order-id/status",
+        json={"status": "confirmed"},
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Pedido no encontrado"
+
+
+def test_update_order_status_invalid(client):
+    create_response = client.post(
+        "/orders",
+        json={
+            "customer_name": "Juan Pérez",
+            "order_type": "pickup",
+            "items": [
+                {"name": "Hamburguesa clásica", "quantity": 1}
+            ],
+        },
+    )
+
+    order_id = create_response.json()["order_id"]
+
+    response = client.patch(
+        f"/orders/{order_id}/status",
+        json={"status": "invalid_status"},
+    )
+
+    assert response.status_code == 422
