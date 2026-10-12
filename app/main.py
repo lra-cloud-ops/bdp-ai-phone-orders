@@ -1,5 +1,7 @@
 from fastapi import FastAPI
 
+from app.api.orders import router as orders_router
+
 app = FastAPI(
     title="BDP AI Phone Orders",
     description="API para gestionar pedidos telefónicos de restaurantes",
@@ -12,10 +14,12 @@ def root():
     return {
         "project": "BDP AI Phone Orders",
         "status": "running",
-        "message": "API iniciada correctamente",
     }
 
 
 @app.get("/health")
 def health():
     return {"status": "healthy"}
+
+
+app.include_router(orders_router)
