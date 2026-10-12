@@ -193,3 +193,38 @@ def test_update_order_status_invalid(client):
     )
 
     assert response.status_code == 422
+
+def test_completed_order_cannot_return_to_preparing(client):
+    create_response = client.post(
+        "/orders",
+        json={
+            "customer_name": "Juan Pérez",
+            "order_type": "pickup",
+            "items": [
+                {"name": "Hamburguesa clásica", "quantity": 1}
+            ],
+        },
+    )
+
+    assert create_response.status_code == 201
+    order_id = create_response.json()["order_id"]
+
+    transitions = ["confirmed", "preparing", "completed"]
+
+    for new_status in transitions:
+        response = client.patch(
+            f"/orders/{order_id}/status",
+            json={"status": new_status},
+        )
+        assert response.status_code == 200
+        assert response.json()["status"] == new_status
+
+    response = client.patch(
+        f"/orders/{order_id}/status",
+        json={"status": "preparing"},
+    )
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == (
+        "No se permite cambiar el estado de 'completed' a 'preparing'"
+    )

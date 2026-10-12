@@ -93,6 +93,23 @@ def update_order_status(
             detail="Pedido no encontrado",
         )
 
+    allowed_transitions = {
+        "received": {"confirmed", "cancelled"},
+        "confirmed": {"preparing", "cancelled"},
+        "preparing": {"completed", "cancelled"},
+        "completed": set(),
+        "cancelled": set(),
+    }
+
+    if payload.status not in allowed_transitions[order.status]:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"No se permite cambiar el estado de "
+                f"'{order.status}' a '{payload.status}'"
+            ),
+        )
+
     order.status = payload.status
     db.commit()
     db.refresh(order)
