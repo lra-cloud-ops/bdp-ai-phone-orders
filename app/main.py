@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 
 from app.api.orders import router as orders_router
+from app.api.retell import router as retell_router
 
 app = FastAPI(
     title="BDP AI Phone Orders",
@@ -23,3 +24,5 @@ def health():
 
 
 app.include_router(orders_router)
+
+app.include_router(retell_router)
