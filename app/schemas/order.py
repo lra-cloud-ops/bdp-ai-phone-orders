@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 OrderStatus = Literal[
     "received",
@@ -19,7 +19,26 @@ class OrderItem(BaseModel):
 class OrderCreate(BaseModel):
     customer_name: str = Field(min_length=1, max_length=100)
     order_type: Literal["pickup", "delivery"]
+    delivery_address: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=250,
+    )
     items: list[OrderItem] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def validate_delivery_address(self):
+        if self.order_type == "delivery" and not self.delivery_address:
+            raise ValueError(
+                "La dirección de entrega es obligatoria para pedidos a domicilio"
+            )
+
+        if self.order_type == "pickup" and self.delivery_address:
+            raise ValueError(
+                "Los pedidos para recoger no deben incluir dirección de entrega"
+            )
+
+        return self
 
 
 class OrderStatusUpdate(BaseModel):
@@ -31,4 +50,5 @@ class OrderResponse(BaseModel):
     status: OrderStatus
     customer_name: str
     order_type: str
+    delivery_address: str | None = None
     items: list[OrderItem]

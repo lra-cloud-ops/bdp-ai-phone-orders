@@ -8,6 +8,7 @@ def create_order(db: Session, order_data: OrderCreate) -> OrderResponse:
     order = Order(
         customer_name=order_data.customer_name,
         order_type=order_data.order_type,
+        delivery_address=order_data.delivery_address,
         items=[item.model_dump() for item in order_data.items],
         status="received",
     )
@@ -21,5 +22,6 @@ def create_order(db: Session, order_data: OrderCreate) -> OrderResponse:
         status=order.status,
         customer_name=order.customer_name,
         order_type=order.order_type,
+        delivery_address=order.delivery_address,
         items=order_data.items,
     )

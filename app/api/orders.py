@@ -35,6 +35,7 @@ def order_to_response(order: Order) -> OrderResponse:
         status=order.status,
         customer_name=order.customer_name,
         order_type=order.order_type,
+        delivery_address=order.delivery_address,
         items=order.items,
     )
 
