@@ -7,16 +7,15 @@ cd "$PROJECT_DIR"
 PASS=0
 FAIL=0
 
-green() { echo -e "\033[32m$1\033[0m"; }
-red() { echo -e "\033[31m$1\033[0m"; }
-blue() { echo -e "\033[34m$1\033[0m"; }
+green() { printf '\033[32m%s\033[0m\n' "$1"; }
+red() { printf '\033[31m%s\033[0m\n' "$1"; }
+blue() { printf '\033[34m%s\033[0m\n' "$1"; }
 
 run_check() {
     local description="$1"
     shift
 
-    echo
-    blue ">>> $description"
+    printf '\n>>> %s\n' "$description"
 
     if "$@"; then
         green "PASS: $description"
@@ -27,73 +26,117 @@ run_check() {
     fi
 }
 
+check_orders_table() {
+    local result
+
+    result="$(
+        docker compose exec -T db \
+            psql -U bdp_app -d bdp_orders \
+            -v ON_ERROR_STOP=1 -Atc \
+            "SELECT CASE
+                WHEN to_regclass('public.orders') IS NOT NULL
+                THEN 'OK'
+                ELSE 'MISSING'
+            END;"
+    )" || return 1
+
+    [[ "$result" == "OK" ]]
+}
+
+check_database_connection() {
+    uv run python -c '
+from sqlalchemy import create_engine, text
+from app.db.session import DATABASE_URL
+
+engine = create_engine(DATABASE_URL)
+
+try:
+    with engine.connect() as connection:
+        result = connection.execute(text("SELECT 1")).scalar()
+        assert result == 1
+        print("PostgreSQL conectado correctamente")
+finally:
+    engine.dispose()
+'
+}
+
 echo "=========================================="
 echo "       BDP AI PHONE ORDERS"
 echo "       PROJECT HEALTH CHECK"
 echo "=========================================="
 
-# 1. Python
-run_check "Python disponible" python3 --version
-
-# 2. Entorno virtual
-if [[ -f ".venv/bin/activate" ]]; then
-    source .venv/bin/activate
-    run_check "Entorno virtual activo" python --version
-else
-    red "FAIL: No existe .venv. Ejecuta ./start.sh primero."
-    exit 1
-fi
-
-# 3. Docker
+# 1. Herramientas del sistema
+run_check "Python del sistema disponible" python3 --version
+run_check "uv disponible" uv --version
 run_check "Docker disponible" docker info
 run_check "Docker Compose disponible" docker compose version
 
+# 2. Archivos de configuración
+run_check "Archivo .env disponible" test -f .env
+run_check "Archivo uv.lock disponible" test -f uv.lock
+
+# 3. Dependencias y Python del proyecto
+run_check "Dependencias sincronizadas" uv sync --locked --extra dev
+run_check "Python del proyecto" uv run python --version
+
 # 4. PostgreSQL
-run_check "Contenedor PostgreSQL activo" \
+run_check "Contenedor PostgreSQL disponible" \
     docker compose exec -T db pg_isready -U bdp_app -d bdp_orders
 
-# 5. Consulta real PostgreSQL
-run_check "Conexión PostgreSQL SELECT 1" \
-    python -c "from sqlalchemy import create_engine,text; from app.db.session import DATABASE_URL; e=create_engine(DATABASE_URL); assert e.connect().execute(text('SELECT 1')).scalar()==1; e.dispose(); print('PostgreSQL conectado')"
+# 5. Conexión real a PostgreSQL
+run_check "Conexión PostgreSQL SELECT 1" check_database_connection
 
 # 6. Tabla orders
-run_check "Tabla orders disponible" \
-    docker compose exec -T db psql -U bdp_app -d bdp_orders -Atc \
-    "SELECT to_regclass('public.orders') IS NOT NULL;"
+run_check "Tabla orders disponible" check_orders_table
 
-# 7. Contar pedidos
-blue ">>> Número de pedidos almacenados"
-docker compose exec -T db psql -U bdp_app -d bdp_orders -c \
-    "SELECT COUNT(*) AS total_pedidos FROM orders;" || {
-        red "No se pudo consultar el número de pedidos."
-        ((FAIL+=1))
-    }
+# 7. Número de pedidos almacenados
+printf '\n>>> Número de pedidos almacenados\n'
+
+if docker compose exec -T db \
+    psql -U bdp_app -d bdp_orders \
+    -v ON_ERROR_STOP=1 \
+    -c "SELECT COUNT(*) AS total_pedidos FROM orders;"; then
+    ((PASS+=1))
+    green "PASS: Consulta de pedidos"
+else
+    ((FAIL+=1))
+    red "FAIL: Consulta de pedidos"
+fi
 
 # 8. API FastAPI
 run_check "FastAPI responde en /health" \
-    curl --fail --silent --show-error http://localhost:8000/health
+    curl --fail --silent --show-error \
+    http://localhost:8000/health
 
-# 9. Pytest
-run_check "Pruebas automáticas Pytest" pytest -v
+# 9. Compilación Python
+run_check "Compilación de módulos Python" \
+    uv run python -m compileall -q app
 
-# 10. Ruff
-run_check "Análisis de código Ruff" ruff check app tests
+# 10. Pruebas automáticas
+run_check "Pruebas automáticas Pytest" \
+    uv run pytest -v
 
-# 11. Git
-echo
-blue ">>> Estado del repositorio Git"
-git status --short --branch || {
-    red "No se pudo consultar Git."
-    ((FAIL+=1))
-}
+# 11. Análisis estático Ruff
+run_check "Análisis de código Ruff" \
+    uv run ruff check app tests
 
-# Resultado
+# 12. Integridad Git
+run_check "Repositorio Git disponible" \
+    git rev-parse --is-inside-work-tree
+
+printf '\n>>> Estado del repositorio Git\n'
+git status --short --branch || true
+
+# 13. Resultado final
 echo
 echo "=========================================="
 echo "             RESULTADOS"
 echo "=========================================="
+
 green "Comprobaciones correctas: $PASS"
 red "Comprobaciones fallidas:  $FAIL"
+
+echo "=========================================="
 
 if (( FAIL > 0 )); then
     red "EL PROYECTO NECESITA ATENCIÓN."

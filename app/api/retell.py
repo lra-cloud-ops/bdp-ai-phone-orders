@@ -1,6 +1,7 @@
 import hmac
 import os
 from collections.abc import Generator
+from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, Header, HTTPException, status
@@ -10,7 +11,11 @@ from app.db.session import SessionLocal
 from app.schemas.order import OrderCreate, OrderResponse
 from app.services.orders import create_order
 
-load_dotenv()
+# Cargar siempre el mismo archivo .env del proyecto.
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+ENV_FILE = PROJECT_ROOT / ".env"
+
+load_dotenv(dotenv_path=ENV_FILE, override=False)
 
 router = APIRouter(
     prefix="/integrations/retell",
@@ -20,6 +25,7 @@ router = APIRouter(
 
 def get_db() -> Generator[Session, None, None]:
     db = SessionLocal()
+
     try:
         yield db
     finally:
@@ -27,7 +33,10 @@ def get_db() -> Generator[Session, None, None]:
 
 
 def verify_retell_token(
-    x_retell_token: str | None = Header(default=None),
+    x_retell_token: str | None = Header(
+        default=None,
+        alias="X-Retell-Token",
+    ),
 ) -> None:
     expected_token = os.getenv("RETELL_API_KEY")
 
