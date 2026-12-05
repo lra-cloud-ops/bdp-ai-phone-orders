@@ -24,3 +24,13 @@ htmlcov/
 # IDE
 .vscode/
 .idea/
+
+# Database backups (never commit customer data)
+*.sql
+*.dump
+*.backup
+
+# Editor temporary files
+*.swp
+*.swo
+*~
