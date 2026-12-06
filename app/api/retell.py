@@ -1,80 +1,54 @@
-import hmac
-import os
-from collections.abc import Generator
-from pathlib import Path
+import json
 
-from dotenv import load_dotenv
-from fastapi import APIRouter, Depends, Header, HTTPException, status
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, HTTPException, Request, status
 
-from app.db.session import SessionLocal
-from app.schemas.order import OrderCreate, OrderResponse
-from app.services.orders import IdempotencyConflict, create_order
+from app.core.config import get_settings
+from app.integrations.retell import verify_retell_signature
 
-# Cargar siempre el mismo archivo .env del proyecto.
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-ENV_FILE = PROJECT_ROOT / ".env"
-
-load_dotenv(dotenv_path=ENV_FILE, override=False)
-
-router = APIRouter(
-    prefix="/integrations/retell",
-    tags=["Retell AI"],
-)
+router = APIRouter(prefix="/integrations/retell", tags=["Retell AI"])
 
 
-def get_db() -> Generator[Session, None, None]:
-    db = SessionLocal()
-
-    try:
-        yield db
-    finally:
-        db.close()
-
-
-def verify_retell_token(
-    x_retell_token: str | None = Header(
-        default=None,
-        alias="X-Retell-Token",
-    ),
-) -> None:
-    expected_token = os.getenv("RETELL_API_KEY")
-
-    if not expected_token:
+@router.post("/webhook", status_code=status.HTTP_501_NOT_IMPLEMENTED)
+async def receive_retell_webhook(request: Request) -> None:
+    """Verify Retell requests; event persistence and tenant mapping are pending."""
+    settings = get_settings()
+    if (
+        settings.retell_api_key is None
+        or not settings.retell_api_key.get_secret_value()
+    ):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Autenticación de Retell no configurada",
+            detail="Retell webhook key is not configured",
         )
 
-    if not x_retell_token or not hmac.compare_digest(
-        x_retell_token,
-        expected_token,
+    raw_body = await request.body()
+    signature = request.headers.get("X-Retell-Signature", "")
+    if not verify_retell_signature(
+        raw_body,
+        signature,
+        settings.retell_api_key.get_secret_value(),
     ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Credenciales de Retell inválidas",
+            detail="Invalid Retell signature",
         )
 
-
-@router.post(
-    "/orders",
-    response_model=OrderResponse,
-    status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(verify_retell_token)],
-)
-def receive_retell_order(
-    order: OrderCreate,
-    idempotency_key: str = Header(
-        alias="Idempotency-Key",
-        min_length=1,
-        max_length=128,
-    ),
-    db: Session = Depends(get_db),
-) -> OrderResponse:
     try:
-        return create_order(db, order, idempotency_key)
-    except IdempotencyConflict:
+        payload = json.loads(raw_body)
+        if not isinstance(payload.get("event"), str) or not isinstance(
+            payload.get("call"), dict
+        ):
+            raise TypeError
+    except (UnicodeDecodeError, json.JSONDecodeError, AttributeError, TypeError):
         raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="La clave de idempotencia ya se utilizó con otro pedido",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Malformed Retell event",
         ) from None
+
+    raise HTTPException(
+        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+        detail=(
+            "Retell event persistence, tenant routing, and order extraction "
+            "are not configured"
+        ),
+    )

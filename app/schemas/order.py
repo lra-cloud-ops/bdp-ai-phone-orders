@@ -1,6 +1,6 @@
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 OrderStatus = Literal[
     "received",
@@ -12,19 +12,22 @@ OrderStatus = Literal[
 
 
 class OrderItem(BaseModel):
-    name: str = Field(min_length=1, max_length=100)
+    name: Annotated[
+        str, StringConstraints(min_length=1, max_length=100, strip_whitespace=True)
+    ]
     quantity: int = Field(gt=0, le=100)
 
 
 class OrderCreate(BaseModel):
-    customer_name: str = Field(min_length=1, max_length=100)
+    customer_name: Annotated[
+        str, StringConstraints(min_length=1, max_length=100, strip_whitespace=True)
+    ]
     order_type: Literal["pickup", "delivery"]
-    delivery_address: str | None = Field(
-        default=None,
-        min_length=1,
-        max_length=250,
-    )
-    items: list[OrderItem] = Field(min_length=1)
+    delivery_address: Annotated[
+        str | None,
+        StringConstraints(min_length=1, max_length=250, strip_whitespace=True),
+    ] = None
+    items: list[OrderItem] = Field(min_length=1, max_length=50)
 
     @model_validator(mode="after")
     def validate_delivery_address(self):

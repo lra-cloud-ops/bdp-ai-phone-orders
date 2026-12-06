@@ -29,6 +29,9 @@ htmlcov/
 *.sql
 *.dump
 *.backup
+*.dump.age
+*.dump.age.sha256
+/backups/
 
 # Editor temporary files
 *.swp
