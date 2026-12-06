@@ -13,6 +13,7 @@ dependencies = [
     "pydantic-settings",
     "sqlalchemy>=2.0",
     "psycopg[binary]>=3.2",
+    "alembic>=1.13",
 ]
 
 [project.optional-dependencies]
@@ -23,7 +24,10 @@ dev = [
 ]
 
 [tool.setuptools.packages.find]
-include = ["app*"]
+include = ["app*", "migrations*"]
+
+[tool.setuptools.package-data]
+migrations = ["script.py.mako"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

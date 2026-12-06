@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal
 from app.schemas.order import OrderCreate, OrderResponse
-from app.services.orders import create_order
+from app.services.orders import IdempotencyConflict, create_order
 
 # Cargar siempre el mismo archivo .env del proyecto.
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -64,6 +64,17 @@ def verify_retell_token(
 )
 def receive_retell_order(
     order: OrderCreate,
+    idempotency_key: str = Header(
+        alias="Idempotency-Key",
+        min_length=1,
+        max_length=128,
+    ),
     db: Session = Depends(get_db),
 ) -> OrderResponse:
-    return create_order(db, order)
+    try:
+        return create_order(db, order, idempotency_key)
+    except IdempotencyConflict:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="La clave de idempotencia ya se utilizó con otro pedido",
+        ) from None

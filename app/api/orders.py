@@ -1,7 +1,8 @@
 from collections.abc import Generator
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
+from sqlalchemy import select, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.security import verify_api_key
@@ -12,7 +13,7 @@ from app.schemas.order import (
     OrderResponse,
     OrderStatusUpdate,
 )
-from app.services.orders import create_order
+from app.services.orders import IdempotencyConflict, create_order
 
 router = APIRouter(
     prefix="/orders",
@@ -47,9 +48,20 @@ def order_to_response(order: Order) -> OrderResponse:
 )
 def receive_order(
     order: OrderCreate,
+    idempotency_key: str = Header(
+        alias="Idempotency-Key",
+        min_length=1,
+        max_length=128,
+    ),
     db: Session = Depends(get_db),
 ) -> OrderResponse:
-    return create_order(db, order)
+    try:
+        return create_order(db, order, idempotency_key)
+    except IdempotencyConflict:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="La clave de idempotencia ya se utilizó con otro pedido",
+        ) from None
 
 
 @router.get("", response_model=list[OrderResponse])
@@ -116,8 +128,32 @@ def update_order_status(
             ),
         )
 
-    order.status = payload.status
-    db.commit()
-    db.refresh(order)
+    try:
+        result = db.execute(
+            update(Order)
+            .where(Order.id == order_id, Order.status == order.status)
+            .values(status=payload.status)
+        )
+        if result.rowcount != 1:
+            db.rollback()
+            current_order = db.get(Order, order_id)
+            if current_order is None:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Pedido no encontrado",
+                )
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    "El pedido cambió durante la actualización; "
+                    "vuelve a consultar su estado"
+                ),
+            )
 
-    return order_to_response(order)
+        db.commit()
+        updated_order = db.get(Order, order_id, populate_existing=True)
+    except SQLAlchemyError:
+        db.rollback()
+        raise
+
+    return order_to_response(updated_order)
