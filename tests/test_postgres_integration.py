@@ -35,28 +35,39 @@ def _test_database_url() -> str:
     return database_url
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def postgres_sessions():
     database_url = _test_database_url()
     admin_engine = create_engine(database_url, poolclass=NullPool)
     schema = f"test_{uuid4().hex}"
-    with admin_engine.begin() as connection:
-        connection.exec_driver_sql(f'CREATE SCHEMA "{schema}"')
-
-    engine = create_engine(
-        database_url,
-        poolclass=NullPool,
-        connect_args={"options": f"-csearch_path={schema}"},
-    )
-    Base.metadata.create_all(engine)
-    factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+    engine = None
+    schema_created = False
     try:
+        with admin_engine.begin() as connection:
+            connection.exec_driver_sql(f'CREATE SCHEMA "{schema}"')
+        schema_created = True
+
+        engine = create_engine(
+            database_url,
+            poolclass=NullPool,
+            connect_args={"options": f"-csearch_path={schema}"},
+        )
+        Base.metadata.create_all(engine)
+        factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
         yield factory, engine
     finally:
-        engine.dispose()
-        with admin_engine.begin() as connection:
-            connection.exec_driver_sql(f'DROP SCHEMA "{schema}" CASCADE')
-        admin_engine.dispose()
+        try:
+            if engine is not None:
+                engine.dispose()
+        finally:
+            try:
+                if schema_created:
+                    with admin_engine.begin() as connection:
+                        connection.exec_driver_sql(
+                            f'DROP SCHEMA "{schema}" CASCADE'
+                        )
+            finally:
+                admin_engine.dispose()
 
 
 def _order(name: str = "Meal") -> OrderCreate:
@@ -137,40 +148,42 @@ def test_ci_postgres_database_has_migrated_schema():
     if parsed.host not in {"localhost", "127.0.0.1"} or parsed.database != "bdp_test":
         pytest.fail("DATABASE_URL is not the isolated CI PostgreSQL database")
     engine = create_engine(database_url)
-    with engine.connect() as connection:
-        revision = connection.exec_driver_sql(
-            "SELECT version_num FROM alembic_version"
-        ).scalar_one()
-        assert revision == "0004_runtime_security"
-        assert "default" in set(
-            connection.exec_driver_sql("SELECT id FROM restaurants").scalars()
-        )
-        inspector = inspect(connection)
-        order_columns = {
-            column["name"]: column for column in inspector.get_columns("orders")
-        }
-        assert order_columns["restaurant_id"]["nullable"] is False
-        assert order_columns["restaurant_id"]["default"] is None
-        assert order_columns["restaurant_id"]["type"].length == 63
-        assert order_columns["created_at"]["type"].timezone is True
-        assert "ix_orders_restaurant_id" in {
-            index["name"] for index in inspector.get_indexes("orders")
-        }
-        assert "uq_orders_idempotency_key" in {
-            constraint["name"]
-            for constraint in inspector.get_unique_constraints("orders")
-        }
-        assert "uq_restaurant_credentials_key_hash" in {
-            constraint["name"]
-            for constraint in inspector.get_unique_constraints(
-                "restaurant_credentials"
+    try:
+        with engine.connect() as connection:
+            revision = connection.exec_driver_sql(
+                "SELECT version_num FROM alembic_version"
+            ).scalar_one()
+            assert revision == "0004_runtime_security"
+            assert "default" in set(
+                connection.exec_driver_sql("SELECT id FROM restaurants").scalars()
             )
-        }
-        assert any(
-            foreign_key["referred_table"] == "restaurants"
-            for foreign_key in inspector.get_foreign_keys("orders")
-        )
-    engine.dispose()
+            inspector = inspect(connection)
+            order_columns = {
+                column["name"]: column for column in inspector.get_columns("orders")
+            }
+            assert order_columns["restaurant_id"]["nullable"] is False
+            assert order_columns["restaurant_id"]["default"] is None
+            assert order_columns["restaurant_id"]["type"].length == 63
+            assert order_columns["created_at"]["type"].timezone is True
+            assert "ix_orders_restaurant_id" in {
+                index["name"] for index in inspector.get_indexes("orders")
+            }
+            assert "uq_orders_idempotency_key" in {
+                constraint["name"]
+                for constraint in inspector.get_unique_constraints("orders")
+            }
+            assert "uq_restaurant_credentials_key_hash" in {
+                constraint["name"]
+                for constraint in inspector.get_unique_constraints(
+                    "restaurant_credentials"
+                )
+            }
+            assert any(
+                foreign_key["referred_table"] == "restaurants"
+                for foreign_key in inspector.get_foreign_keys("orders")
+            )
+    finally:
+        engine.dispose()
 
 
 def test_postgres_idempotency_transaction_and_tenant_isolation(postgres_sessions):

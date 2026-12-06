@@ -4,7 +4,10 @@ from pydantic import ValidationError
 from app.core.config import Settings
 
 
-def test_production_requires_explicit_postgres_url_and_platform_key():
+def test_production_requires_explicit_postgres_url_and_platform_key(monkeypatch):
+    # Keep every Settings field independent of variables inherited from CI.
+    for field_name in Settings.model_fields:
+        monkeypatch.delenv(field_name.upper(), raising=False)
     with pytest.raises(ValidationError, match="DATABASE_URL must be explicit"):
         Settings(
             _env_file=None,
