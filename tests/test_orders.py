@@ -1,5 +1,9 @@
+import asyncio
+from uuid import uuid4
+
+import anyio.to_thread
 import pytest
-from fastapi.testclient import TestClient
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -17,7 +21,7 @@ def configure_test_api_key(monkeypatch):
 
 
 @pytest.fixture
-def client():
+def client(monkeypatch):
     engine = create_engine(
         "sqlite://",
         connect_args={"check_same_thread": False},
@@ -32,7 +36,7 @@ def client():
 
     Base.metadata.create_all(bind=engine)
 
-    def override_get_db():
+    async def override_get_db():
         db = TestingSessionLocal()
         try:
             yield db
@@ -41,11 +45,43 @@ def client():
 
     app.dependency_overrides[get_db] = override_get_db
 
-    with TestClient(
-        app,
-        headers={"X-API-Key": TEST_API_KEY},
-    ) as test_client:
-        yield test_client
+    async def run_sync_inline(function, *args, **kwargs):
+        return function(*args, **kwargs)
+
+    monkeypatch.setattr(anyio.to_thread, "run_sync", run_sync_inline)
+
+    class SyncASGIClient:
+        def request(self, method, url, *, headers=None, json=None):
+            request_headers = {
+                "X-API-Key": TEST_API_KEY,
+                "Idempotency-Key": str(uuid4()),
+            }
+            request_headers.update(headers or {})
+
+            async def send_request():
+                async with AsyncClient(
+                    transport=ASGITransport(app=app),
+                    base_url="http://testserver",
+                ) as async_client:
+                    return await async_client.request(
+                        method,
+                        url,
+                        headers=request_headers,
+                        json=json,
+                    )
+
+            return asyncio.run(send_request())
+
+        def get(self, url, **kwargs):
+            return self.request("GET", url, **kwargs)
+
+        def post(self, url, **kwargs):
+            return self.request("POST", url, **kwargs)
+
+        def patch(self, url, **kwargs):
+            return self.request("PATCH", url, **kwargs)
+
+    yield SyncASGIClient()
 
     app.dependency_overrides.clear()
     Base.metadata.drop_all(bind=engine)
@@ -71,6 +107,31 @@ def test_create_order_success(client):
     assert data["customer_name"] == "Juan Pérez"
     assert len(data["order_id"]) > 0
     assert len(data["items"]) == 2
+
+
+def test_create_order_idempotency_conflict_returns_409(client):
+    headers = {"Idempotency-Key": "http-conflicting-payload"}
+    first = client.post(
+        "/orders",
+        headers=headers,
+        json={
+            "customer_name": "Juan Pérez",
+            "order_type": "pickup",
+            "items": [{"name": "Hamburguesa clásica", "quantity": 1}],
+        },
+    )
+    conflicting = client.post(
+        "/orders",
+        headers=headers,
+        json={
+            "customer_name": "Juan Pérez",
+            "order_type": "pickup",
+            "items": [{"name": "Patatas fritas", "quantity": 1}],
+        },
+    )
+
+    assert first.status_code == 201
+    assert conflicting.status_code == 409
 
 
 def test_create_order_without_items(client):

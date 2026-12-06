@@ -3,7 +3,11 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from sqlalchemy import create_engine
-from sqlalchemy.orm import DeclarativeBase, sessionmaker
+from sqlalchemy.orm import sessionmaker
+
+from app.db import base
+
+Base = base.Base
 
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
@@ -22,7 +26,3 @@ SessionLocal = sessionmaker(
     autoflush=False,
     expire_on_commit=False,
 )
-
-
-class Base(DeclarativeBase):
-    pass
