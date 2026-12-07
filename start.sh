@@ -68,32 +68,11 @@ uv sync --locked --extra dev \
 log "Validando configuración..."
 
 uv run --locked python -c '
-import os
-from pathlib import Path
 from dotenv import load_dotenv
+from app.core.config import get_settings
 
-env_file = Path(".env").resolve()
-
-load_dotenv(env_file, override=False)
-
-required = (
-    "DATABASE_URL",
-    "API_KEY",
-    "RETELL_API_KEY",
-)
-
-missing = [
-    key for key in required
-    if not os.getenv(key)
-]
-
-if missing:
-    raise SystemExit(
-        "Faltan variables obligatorias en .env: "
-        + ", ".join(missing)
-    )
-
-print("Configuración validada correctamente.")
+load_dotenv(override=False)
+get_settings()
 ' || fail "La configuración del proyecto no es válida."
 
 # ------------------------------------------------------------

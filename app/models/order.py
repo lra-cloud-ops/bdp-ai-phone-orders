@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from sqlalchemy import JSON, DateTime, String, UniqueConstraint
+from sqlalchemy import JSON, DateTime, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.types import TypeDecorator
 
@@ -42,6 +42,13 @@ class Order(Base):
         String(36),
         primary_key=True,
         default=lambda: str(uuid4()),
+    )
+
+    restaurant_id: Mapped[str] = mapped_column(
+        String(63),
+        ForeignKey("restaurants.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
     )
 
     customer_name: Mapped[str] = mapped_column(

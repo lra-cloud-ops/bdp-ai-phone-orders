@@ -23,6 +23,11 @@ def _request_hash(order_data: OrderCreate) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+def _tenant_idempotency_key(restaurant_id: str, key: str) -> str:
+    value = f"{restaurant_id}\0{key}".encode()
+    return hashlib.sha256(value).hexdigest()
+
+
 def _to_response(order: Order) -> OrderResponse:
     return OrderResponse(
         order_id=order.id,
@@ -38,15 +43,18 @@ def create_order(
     db: Session,
     order_data: OrderCreate,
     idempotency_key: str,
+    restaurant_id: str,
 ) -> OrderResponse:
     request_hash = _request_hash(order_data)
+    scoped_key = _tenant_idempotency_key(restaurant_id, idempotency_key)
     order = Order(
+        restaurant_id=restaurant_id,
         customer_name=order_data.customer_name,
         order_type=order_data.order_type,
         delivery_address=order_data.delivery_address,
         items=[item.model_dump() for item in order_data.items],
         status="received",
-        idempotency_key=idempotency_key,
+        idempotency_key=scoped_key,
         request_hash=request_hash,
     )
 
@@ -57,7 +65,10 @@ def create_order(
     except IntegrityError:
         db.rollback()
         existing = db.scalar(
-            select(Order).where(Order.idempotency_key == idempotency_key)
+            select(Order).where(
+                Order.restaurant_id == restaurant_id,
+                Order.idempotency_key == scoped_key,
+            )
         )
         if existing is None:
             raise
