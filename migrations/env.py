@@ -1,13 +1,16 @@
 import os
+from pathlib import Path
 from logging.config import fileConfig
 
 from alembic import context
+from dotenv import load_dotenv
 from sqlalchemy import engine_from_config, pool
 
 from app.db.base import Base
 from app.models.order import Order  # noqa: F401 - register model metadata
 
 config = context.config
+load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 

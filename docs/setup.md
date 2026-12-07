@@ -16,11 +16,15 @@ Copia `.env.example` a `.env` y sustituye los valores de ejemplo por secretos
 | `DATABASE_URL` | URL SQLAlchemy de PostgreSQL |
 | `POSTGRES_PASSWORD` | Contraseña inicial del usuario `bdp_app` del contenedor |
 | `API_KEY` | Credencial para `/orders` |
-| `RETELL_API_KEY` | Credencial para la ruta de entrada de Retell |
+| `RETELL_API_KEY` | Credencial para la ruta de entrada de Retell; opcional para arrancar la API |
 
 La contraseña dentro de `DATABASE_URL` debe coincidir con
 `POSTGRES_PASSWORD`. Si contiene caracteres reservados de URL, codifícalos como
 URL. El puerto PostgreSQL de Compose solo se publica en `127.0.0.1`.
+
+`DATABASE_URL` y `API_KEY` son necesarias para iniciar. Si falta
+`RETELL_API_KEY`, la API principal sigue disponible, pero la ruta de Retell
+responde `503` hasta que configures su credencial.
 
 No subas `.env` al control de versiones ni reutilices credenciales entre
 entornos. Si cambias la contraseña después de crear el volumen de PostgreSQL,
@@ -36,9 +40,10 @@ uv run alembic upgrade head
 uv run uvicorn app.main:app --reload
 ```
 
-Alternativamente, `./start.sh` valida las variables, sincroniza dependencias,
-inicia PostgreSQL y arranca Uvicorn. El script no ejecuta migraciones: aplica
-`uv run alembic upgrade head` antes de iniciar la aplicación.
+Para el piloto local, `./start.sh` valida las variables, sincroniza dependencias,
+inicia PostgreSQL, aplica las migraciones y arranca Uvicorn escuchando solo en
+`127.0.0.1`. Deja la terminal abierta mientras uses la API. Para cambiar el
+host de escucha, establece `APP_HOST` explícitamente.
 
 ## Comprobar y detener
 

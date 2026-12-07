@@ -9,7 +9,7 @@ set -Eeuo pipefail
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$PROJECT_DIR"
 
-APP_HOST="${APP_HOST:-0.0.0.0}"
+APP_HOST="${APP_HOST:-127.0.0.1}"
 APP_PORT="${APP_PORT:-8000}"
 APP_ENV="${APP_ENV:-development}"
 
@@ -79,7 +79,6 @@ load_dotenv(env_file, override=False)
 required = (
     "DATABASE_URL",
     "API_KEY",
-    "RETELL_API_KEY",
 )
 
 missing = [
@@ -94,6 +93,12 @@ if missing:
     )
 
 print("Configuración validada correctamente.")
+
+if not os.getenv("RETELL_API_KEY"):
+    print(
+        "Aviso: RETELL_API_KEY no está configurada; "
+        "la integración Retell responderá 503."
+    )
 ' || fail "La configuración del proyecto no es válida."
 
 # ------------------------------------------------------------
@@ -132,7 +137,16 @@ done
 log "PostgreSQL está disponible."
 
 # ------------------------------------------------------------
-# 7. Comprobar puerto de FastAPI
+# 7. Aplicar migraciones de base de datos
+# ------------------------------------------------------------
+
+log "Aplicando migraciones de base de datos..."
+
+uv run --locked alembic upgrade head \
+    || fail "No se pudieron aplicar las migraciones de base de datos."
+
+# ------------------------------------------------------------
+# 8. Comprobar puerto de FastAPI
 # ------------------------------------------------------------
 
 log "Comprobando puerto ${APP_PORT}..."
@@ -149,7 +163,7 @@ if command -v ss >/dev/null 2>&1; then
 fi
 
 # ------------------------------------------------------------
-# 8. Iniciar FastAPI
+# 9. Iniciar FastAPI
 # ------------------------------------------------------------
 
 log "Iniciando BDP AI Phone Orders..."
