@@ -85,6 +85,9 @@ def _add_restaurants(session):
             Restaurant(id="restaurant-b", name="Restaurant B"),
         ]
     )
+    # Sessions in these tests disable autoflush. Persist the parent rows now so
+    # every later Order insert observes the real restaurants FK targets.
+    session.flush()
 
 
 def test_postgres_constraints_indexes_and_foreign_keys(postgres_sessions):

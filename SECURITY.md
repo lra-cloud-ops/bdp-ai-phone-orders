@@ -19,4 +19,6 @@ before processing pilot customer data.
 Security automation runs Gitleaks, CodeQL, pip-audit, and Trivy in GitHub
 Actions. Dependency changes must update `uv.lock`. Security issues should be
 triaged promptly; production rollout is blocked on unresolved critical or high
-severity findings.
+severity findings. See [vulnerability management](docs/vulnerability-management.md)
+for release gates, triage expectations, the exception review process and the
+current Debian Trixie findings.

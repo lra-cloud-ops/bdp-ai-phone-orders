@@ -17,6 +17,9 @@ ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 WORKDIR /app
+RUN apt-get update \
+    && apt-get upgrade --yes --no-install-recommends
+RUN python -m pip uninstall --yes pip
 RUN groupadd --system app && useradd --system --gid app --home-dir /app app
 COPY --from=build --chown=app:app /app/.venv /app/.venv
 COPY --chown=app:app app ./app

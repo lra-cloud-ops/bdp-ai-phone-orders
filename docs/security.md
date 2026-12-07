@@ -33,3 +33,7 @@ tested encrypted remote backup/restore, data-retention and deletion policy,
 public TLS/reverse-proxy validation, rate-limit tuning behind the actual proxy,
 security scanner execution, and production environment reviewer configuration.
 See [SECURITY.md](../SECURITY.md) for private vulnerability reporting.
+
+The vulnerability triage policy, release criteria, exception process and the
+current Debian Trixie HIGH findings are documented in
+[Vulnerability management](vulnerability-management.md).
