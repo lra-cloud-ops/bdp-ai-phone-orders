@@ -21,10 +21,10 @@ cp .env.example .env
 ```
 
 Configura `API_KEY`, `POSTGRES_PASSWORD` y, si vas a recibir llamadas de Retell,
-`RETELL_API_KEY` en `.env`. Usa secretos únicos. Para la contraseña de PostgreSQL
-elige caracteres alfanuméricos, `_` o `-`, ya que también se incorpora a la URL
-de conexión de Docker Compose. La configuración de servidor sustituye
-`DATABASE_URL` por la dirección interna del contenedor PostgreSQL.
+`RETELL_API_KEY` en `.env`. Usa secretos únicos. La configuración genera la URL
+de conexión codificando la contraseña, así que admite caracteres especiales.
+El valor `DATABASE_URL` de `.env` se sustituye por la dirección interna del
+contenedor PostgreSQL al arrancar la API.
 
 Desde la raíz del proyecto:
 
