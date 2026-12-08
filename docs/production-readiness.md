@@ -20,12 +20,13 @@ infraestructura o decisiones del propietario del producto.
   fijados; PostgreSQL y Caddy también usan digests para que el mismo commit
   use las mismas imágenes.
 - **Local, hecho:** CI usa dependencias bloqueadas, Ruff, migraciones Alembic
-  contra PostgreSQL 17 y las pruebas existentes. Su ejecución remota queda
-  pendiente de publicar la rama y recibir el resultado de GitHub Actions.
+  contra PostgreSQL 17 y las pruebas existentes. CI pasó en GitHub para
+  `ab9030a`; se mantiene como check de PR.
 - **Local, hecho:** workflows de seguridad para análisis de código CodeQL,
   secretos en el historial y archivos actuales, dependencias Python e imagen
   Docker (Trivy bloquea HIGH/CRITICAL). Se ejecutan en PR y semanalmente para
-  seguridad; falta observar su primer resultado remoto.
+  seguridad; CodeQL, Gitleaks, pip-audit y Trivy pasaron en GitHub para
+  `ab9030a`.
 - **Pendiente:** revisar y actualizar periódicamente los digests de imágenes,
   `uv` y dependencias bloqueadas para recibir parches de seguridad.
 - **Pendiente:** elegir entorno de producción, provisionar PostgreSQL gestionado,
@@ -37,9 +38,13 @@ infraestructura o decisiones del propietario del producto.
 ## P1: integración y calidad de entrega
 
 - **Pendiente de especificación:** implementar `app/integrations/bdp.py` contra
-  el contrato real de BDP. Acordar autenticación, operaciones soportadas,
-  reintentos, idempotencia, límites y comportamiento ante fallos; el mock actual
-  no sustituye una integración de producción.
+  el contrato real de BDP. La evidencia pública apunta a WebLink REST API en
+  BDP NET, pero no se dispone de esquema técnico oficial, sandbox ni acceso.
+  Acordar producto/versión/licencia, autenticación, operaciones, reintentos,
+  idempotencia, límites y comportamiento ante fallos. El análisis y las pruebas
+  de aceptación pendientes están en
+  [descubrimiento BDP](bdp-integration-discovery.md); los módulos vacíos no
+  sustituyen una integración de producción.
 - **Local, hecho:** validar `X-Retell-Signature` usando el cuerpo crudo, la
   `RETELL_API_KEY` y una ventana de cinco minutos. La ruta falla cerrada con
   `501` sin crear pedidos hasta que se especifique y pruebe el mapeo del evento
@@ -47,8 +52,8 @@ infraestructura o decisiones del propietario del producto.
 - **Pendiente de validación externa:** confirmar el mapeo de campos, eventos
   requeridos, reintentos y garantías de entrega en el entorno de la cuenta.
 - **Local, hecho:** CI para dependencias bloqueadas, Ruff, migraciones y pruebas.
-  Su ejecución remota queda pendiente de publicar la rama y recibir el resultado
-  de GitHub Actions; también falta acordar publicación de artefactos y rollback.
+  La ejecución remota pasó para `ab9030a`; falta acordar publicación de
+  artefactos y rollback.
 - **Local, hecho:** documentar ejecución, configuración, API, arquitectura y
   límites actuales.
 
