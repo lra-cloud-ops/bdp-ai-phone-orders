@@ -52,7 +52,7 @@ existing_objects="$(psql -X -w -Atqc "
         + (SELECT count(*) FROM pg_namespace
            WHERE nspname NOT IN ('pg_catalog', 'information_schema', 'public')
              AND nspname NOT LIKE 'pg_toast%')
-")
+")"
 [[ "$existing_objects" == "0" ]] || {
     echo "Recovery database is not empty; refusing to restore over existing objects." >&2
     exit 2
