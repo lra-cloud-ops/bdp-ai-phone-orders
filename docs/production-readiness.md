@@ -33,7 +33,9 @@ infraestructura o decisiones del propietario del producto.
   `uv` y dependencias bloqueadas para recibir parches de seguridad.
 - **Pendiente:** elegir entorno de producción, provisionar PostgreSQL gestionado,
   TLS, copias de seguridad cifradas y restauraciones ensayadas. No hay receta de
-  despliegue ni política de recuperación acordadas.
+  despliegue ni política de recuperación acordadas. Hay scripts de backup y
+  restauración cifrados con age que se validan en CI; falta configurar el remoto
+  offsite, credenciales, alertas, cron y ejecutar un simulacro aislado.
 - **Pendiente:** exigir checks y revisión antes de integrar cambios en `main`.
   GitHub devolvió `403` al consultar la protección de rama: el plan actual exige
   GitHub Pro o hacer público el repositorio. No se ha cambiado el plan ni la

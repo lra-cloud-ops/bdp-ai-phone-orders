@@ -1,0 +1,1 @@
+17 2 * * * root /opt/bdp-ai-phone-orders/scripts/run-scheduled-backup.sh

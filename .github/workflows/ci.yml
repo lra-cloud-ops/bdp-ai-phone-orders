@@ -64,3 +64,58 @@ jobs:
 
       - name: Run tests
         run: uv run --locked pytest -q
+
+      - name: Install backup test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes age postgresql-client rclone
+
+      - name: Prepare temporary encrypted backup fixture
+        env:
+          PGPASSWORD: ci
+        run: |
+          psql --host=127.0.0.1 --username=ci --dbname=bdp_test \
+            --set=ON_ERROR_STOP=1 <<'SQL'
+          CREATE TABLE backup_probe (id integer PRIMARY KEY, payload text NOT NULL);
+          INSERT INTO backup_probe VALUES (1, 'encrypted-backup-roundtrip');
+          SQL
+          age-keygen -o "$RUNNER_TEMP/age-identity" >/dev/null
+          age-keygen -y "$RUNNER_TEMP/age-identity" > "$RUNNER_TEMP/age-recipient"
+
+      - name: Verify encrypted backup, remote copy and isolated restore
+        env:
+          PGPASSWORD: ci
+          BACKUP_AGE_IDENTITY: ${{ runner.temp }}/age-identity
+          BACKUP_LOCAL_DIR: ${{ runner.temp }}/backups
+          BACKUP_REMOTE: ${{ runner.temp }}/offsite/bdp-ai-phone-orders/database
+          BACKUP_RETENTION_DAYS: "30"
+          BACKUP_DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/bdp_test
+          RECOVERY_DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/bdp_test_recovery
+          CONFIRM_NEW_RECOVERY_DATABASE: "YES"
+        run: |
+          export BACKUP_AGE_RECIPIENT="$(cat "$RUNNER_TEMP/age-recipient")"
+          ./scripts/backup-db.sh
+          backup_file="$(find "$BACKUP_LOCAL_DIR" -type f -name '*.dump.age' -print -quit)"
+          [[ -n "$backup_file" ]]
+          [[ "$(head -c 21 "$backup_file")" == "age-encryption.org/v1" ]]
+          createdb --host=127.0.0.1 --username=ci bdp_test_recovery
+          ./scripts/restore-to-new-db.sh "$backup_file"
+          restored_payload="$(psql --host=127.0.0.1 --username=ci \
+            --dbname=bdp_test_recovery --set=ON_ERROR_STOP=1 --tuples-only --no-align \
+            --command='SELECT payload FROM backup_probe WHERE id = 1')"
+          [[ "$restored_payload" == "encrypted-backup-roundtrip" ]]
+
+      - name: Refuse restore into a populated database
+        env:
+          PGPASSWORD: ci
+          BACKUP_AGE_IDENTITY: ${{ runner.temp }}/age-identity
+          RECOVERY_DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/bdp_test_recovery
+          CONFIRM_NEW_RECOVERY_DATABASE: "YES"
+        run: |
+          psql --host=127.0.0.1 --username=ci --dbname=bdp_test_recovery \
+            --set=ON_ERROR_STOP=1 --command='CREATE TABLE existing_data (id integer)'
+          backup_file="$(find "$RUNNER_TEMP/backups" -type f -name '*.dump.age' -print -quit)"
+          if ./scripts/restore-to-new-db.sh "$backup_file"; then
+            echo "Restore unexpectedly accepted a populated recovery database." >&2
+            exit 1
+          fi

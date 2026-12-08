@@ -37,6 +37,8 @@ recuperación operables, controles de acceso, observabilidad y política de
 privacidad. El estado priorizado está en
 [preparación para producción](docs/production-readiness.md) y el descubrimiento
 BDP en [docs/bdp-integration-discovery.md](docs/bdp-integration-discovery.md).
+Los procedimientos de recuperación están en
+[docs/backup-and-restore.md](docs/backup-and-restore.md).
 
 ## Comprobaciones locales
 
