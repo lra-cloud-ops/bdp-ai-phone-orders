@@ -34,6 +34,10 @@ infraestructura o decisiones del propietario del producto.
 - **Pendiente:** elegir entorno de producción, provisionar PostgreSQL gestionado,
   TLS, copias de seguridad cifradas y restauraciones ensayadas. No hay receta de
   despliegue ni política de recuperación acordadas.
+- **Pendiente:** exigir checks y revisión antes de integrar cambios en `main`.
+  GitHub devolvió `403` al consultar la protección de rama: el plan actual exige
+  GitHub Pro o hacer público el repositorio. No se ha cambiado el plan ni la
+  visibilidad del repositorio.
 - **Pendiente:** definir gestión/rotación de secretos, límites de acceso a la API,
   rate limiting y política de retención de datos personales.
 
