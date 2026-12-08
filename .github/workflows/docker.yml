@@ -23,6 +23,13 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Validate Caddy configuration
+        run: >-
+          docker run --rm
+          -v "$GITHUB_WORKSPACE/Caddyfile:/etc/caddy/Caddyfile:ro"
+          caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+          caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 

@@ -18,7 +18,8 @@ infraestructura o decisiones del propietario del producto.
   cabeceras de seguridad y registrar método/ruta/estado/latencia con un ID de
   petición sin registrar cuerpos ni credenciales. La imagen base y `uv` están
   fijados; PostgreSQL y Caddy también usan digests para que el mismo commit
-  use las mismas imágenes.
+  use las mismas imágenes. Caddy limita cuerpos HTTP a 1 MiB para rechazar
+  peticiones excesivas antes de enviarlas a la API; CI valida el Caddyfile.
 - **Local, hecho:** CI usa dependencias bloqueadas, Ruff, migraciones Alembic
   contra PostgreSQL 17 y las pruebas existentes. CI pasó en GitHub para
   `ab9030a`; se mantiene como check de PR.
