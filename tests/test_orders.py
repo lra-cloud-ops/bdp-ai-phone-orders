@@ -1,4 +1,8 @@
 import asyncio
+import hashlib
+import hmac
+import json
+import time
 from uuid import uuid4
 
 import anyio.to_thread
@@ -51,7 +55,7 @@ def client(monkeypatch):
     monkeypatch.setattr(anyio.to_thread, "run_sync", run_sync_inline)
 
     class SyncASGIClient:
-        def request(self, method, url, *, headers=None, json=None):
+        def request(self, method, url, *, headers=None, json=None, content=None):
             request_headers = {
                 "X-API-Key": TEST_API_KEY,
                 "Idempotency-Key": str(uuid4()),
@@ -68,6 +72,7 @@ def client(monkeypatch):
                         url,
                         headers=request_headers,
                         json=json,
+                        content=content,
                     )
 
             return asyncio.run(send_request())
@@ -366,3 +371,48 @@ def test_update_order_status_without_api_key(client):
     )
 
     assert response.status_code == 401
+
+
+def test_retell_endpoint_rejects_missing_signature(client, monkeypatch):
+    monkeypatch.setenv("RETELL_API_KEY", "webhook-test-key-with-sufficient-length")
+
+    response = client.post("/integrations/retell/orders", content=b"{}")
+
+    assert response.status_code == 401
+
+
+def test_retell_endpoint_rejects_stale_signature(client, monkeypatch):
+    api_key = "webhook-test-key-with-sufficient-length"
+    monkeypatch.setenv("RETELL_API_KEY", api_key)
+    body = b"{}"
+    timestamp = str(int(time.time() * 1000) - 6 * 60 * 1000)
+    digest = hmac.new(
+        api_key.encode(), body + timestamp.encode(), hashlib.sha256
+    ).hexdigest()
+
+    response = client.post(
+        "/integrations/retell/orders",
+        headers={"X-Retell-Signature": f"v={timestamp},d={digest}"},
+        content=body,
+    )
+
+    assert response.status_code == 401
+
+
+def test_retell_endpoint_does_not_create_orders_without_mapping(client, monkeypatch):
+    api_key = "webhook-test-key-with-sufficient-length"
+    monkeypatch.setenv("RETELL_API_KEY", api_key)
+    body = json.dumps({"event": "call_analyzed", "call": {}}, separators=(",", ":")).encode()
+    timestamp = str(int(time.time() * 1000))
+    digest = hmac.new(
+        api_key.encode(), body + timestamp.encode(), hashlib.sha256
+    ).hexdigest()
+
+    response = client.post(
+        "/integrations/retell/orders",
+        headers={"X-Retell-Signature": f"v={timestamp},d={digest}"},
+        content=body,
+    )
+
+    assert response.status_code == 501
+    assert client.get("/orders").json() == []

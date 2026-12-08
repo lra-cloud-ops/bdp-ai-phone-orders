@@ -12,6 +12,18 @@ infraestructura o decisiones del propietario del producto.
   requerida por Retell.
 - **Local, hecho:** hacer que `/health` compruebe PostgreSQL y devuelva `503`
   cuando la base no esté disponible.
+- **Local, hecho:** ejecutar la API del contenedor con usuario sin privilegios,
+  añadir comprobación de salud del servicio, exigir secretos robustos al iniciar
+  en producción, desactivar la documentación interactiva en ese modo, añadir
+  cabeceras de seguridad y registrar método/ruta/estado/latencia con un ID de
+  petición sin registrar cuerpos ni credenciales. La imagen base y `uv` están
+  fijados; PostgreSQL y Caddy también usan digests para que el mismo commit
+  use las mismas imágenes.
+- **Local, hecho:** CI usa dependencias bloqueadas, Ruff, migraciones Alembic
+  contra PostgreSQL 17 y las pruebas existentes. Su ejecución remota queda
+  pendiente de publicar la rama y recibir el resultado de GitHub Actions.
+- **Pendiente:** revisar y actualizar periódicamente los digests de imágenes,
+  `uv` y dependencias bloqueadas para recibir parches de seguridad.
 - **Pendiente:** elegir entorno de producción, provisionar PostgreSQL gestionado,
   TLS, copias de seguridad cifradas y restauraciones ensayadas. No hay receta de
   despliegue ni política de recuperación acordadas.
@@ -24,11 +36,15 @@ infraestructura o decisiones del propietario del producto.
   el contrato real de BDP. Acordar autenticación, operaciones soportadas,
   reintentos, idempotencia, límites y comportamiento ante fallos; el mock actual
   no sustituye una integración de producción.
-- **Pendiente de validación externa:** confirmar con Retell el formato real del
-  webhook, autenticación, firma, reintentos y garantías de entrega. La ruta
-  actual acepta el esquema interno y un token compartido.
-- **Pendiente:** añadir CI para dependencias bloqueadas, pruebas, Ruff y revisión
-  de migraciones; acordar publicación de artefactos y proceso de rollback.
+- **Local, hecho:** validar `X-Retell-Signature` usando el cuerpo crudo, la
+  `RETELL_API_KEY` y una ventana de cinco minutos. La ruta falla cerrada con
+  `501` sin crear pedidos hasta que se especifique y pruebe el mapeo del evento
+  Retell al modelo interno. No conectar a tráfico real todavía.
+- **Pendiente de validación externa:** confirmar el mapeo de campos, eventos
+  requeridos, reintentos y garantías de entrega en el entorno de la cuenta.
+- **Local, hecho:** CI para dependencias bloqueadas, Ruff, migraciones y pruebas.
+  Su ejecución remota queda pendiente de publicar la rama y recibir el resultado
+  de GitHub Actions; también falta acordar publicación de artefactos y rollback.
 - **Local, hecho:** documentar ejecución, configuración, API, arquitectura y
   límites actuales.
 

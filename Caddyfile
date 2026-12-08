@@ -1,3 +1,7 @@
 api.lracloudops.com {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Frame-Options "DENY"
+	}
 	reverse_proxy api:8000
 }

@@ -7,6 +7,8 @@
 - `app/api/orders.py` ofrece creación, consulta y transición de estado protegidas
   por `X-API-Key`.
 - `app/api/retell.py` recibe pedidos de Retell mediante `X-Retell-Token`.
+- `RequestContextMiddleware` asigna un ID a cada petición y registra método,
+  ruta, estado y duración sin guardar cuerpos ni credenciales.
 - `app/schemas/` valida las entradas y salidas con Pydantic.
 - `app/services/orders.py` persiste pedidos, calcula el hash canónico del
   contenido y aplica la idempotencia dentro de la restricción única de la base.

@@ -16,7 +16,7 @@ Copia `.env.example` a `.env` y sustituye los valores de ejemplo por secretos
 | `DATABASE_URL` | URL SQLAlchemy de PostgreSQL |
 | `POSTGRES_PASSWORD` | Contraseña inicial del usuario `bdp_app` del contenedor |
 | `API_KEY` | Credencial para `/orders` |
-| `RETELL_API_KEY` | Credencial para la ruta de entrada de Retell; opcional para arrancar la API |
+| `RETELL_API_KEY` | API key de Retell marcada para webhooks; opcional para arrancar la API |
 
 La contraseña dentro de `DATABASE_URL` debe coincidir con
 `POSTGRES_PASSWORD`. Si contiene caracteres reservados de URL, codifícalos como
@@ -24,12 +24,19 @@ URL. El puerto PostgreSQL de Compose solo se publica en `127.0.0.1`.
 
 `DATABASE_URL` y `API_KEY` son necesarias para iniciar. Si falta
 `RETELL_API_KEY`, la API principal sigue disponible, pero la ruta de Retell
-responde `503` hasta que configures su credencial.
+responde `503` hasta que configures su API key. La ruta valida la firma
+`X-Retell-Signature`, pero todavía responde `501` sin crear pedidos porque el
+mapeo entre eventos Retell y el modelo de pedidos no está definido.
 
 No subas `.env` al control de versiones ni reutilices credenciales entre
 entornos. Si cambias la contraseña después de crear el volumen de PostgreSQL,
 actualiza también el usuario dentro de la base; cambiar solo `.env` no cambia
 la contraseña ya almacenada por PostgreSQL.
+
+En producción, `API_KEY` y `POSTGRES_PASSWORD` deben tener al menos 32
+caracteres. Si defines `RETELL_API_KEY`, también debe tener al menos 32
+caracteres. Puedes generar cada valor con
+`python -c 'import secrets; print(secrets.token_urlsafe(32))'`.
 
 ## Ejecutar
 
