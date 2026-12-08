@@ -6,10 +6,10 @@ import sys
 from urllib.parse import parse_qsl, unquote, urlsplit
 
 
-def quote_conninfo(value: str) -> str:
+def service_value(value: str) -> str:
     if any(char in value for char in "\r\n\x00"):
         raise ValueError("PostgreSQL connection values may not contain line breaks")
-    return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'"
+    return value
 
 
 def main() -> None:
@@ -65,7 +65,7 @@ def main() -> None:
     with open(service_path, "w", encoding="utf-8") as service_file:
         service_file.write(f"[{service_name}]\n")
         for key, value in values.items():
-            service_file.write(f"{key}={quote_conninfo(value)}\n")
+            service_file.write(f"{key}={service_value(value)}\n")
     os.chmod(service_path, 0o600)
     print(values["dbname"])
 
