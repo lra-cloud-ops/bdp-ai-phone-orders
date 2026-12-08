@@ -2,16 +2,19 @@
 set -Eeuo pipefail
 
 backup_dir="${1:-${BACKUP_LOCAL_DIR:-/var/backups/bdp-ai-phone-orders}}"
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 backup_remote="${BACKUP_REMOTE:-}"
 retention_days="${BACKUP_RETENTION_DAYS:-30}"
 alert_url="${BACKUP_ALERT_WEBHOOK:-}"
 temp_file=""
 checksum_tmp=""
+service_dir=""
 umask 077
 
 cleanup() {
     [[ -z "$temp_file" ]] || rm -f -- "$temp_file"
     [[ -z "$checksum_tmp" ]] || rm -f -- "$checksum_tmp"
+    [[ -z "$service_dir" ]] || rm -rf -- "$service_dir"
 }
 
 notify_failure() {
@@ -50,6 +53,7 @@ command -v rclone >/dev/null
 
 if [[ -n "${BACKUP_DATABASE_URL:-}" ]]; then
     command -v pg_dump >/dev/null
+    command -v python3 >/dev/null
 fi
 
 mkdir -p "$backup_dir"
@@ -62,7 +66,12 @@ checksum_file="$backup_file.sha256"
 checksum_tmp="$checksum_file.tmp"
 
 if [[ -n "${BACKUP_DATABASE_URL:-}" ]]; then
-    PGDATABASE="$BACKUP_DATABASE_URL" pg_dump -Fc \
+    service_dir="$(mktemp -d)"
+    chmod 0700 "$service_dir"
+    service_file="$service_dir/pg_service.conf"
+    PG_SERVICE_URL="$BACKUP_DATABASE_URL" \
+        python3 "$script_dir/write-pg-service.py" "$service_file" backup >/dev/null
+    PGSERVICEFILE="$service_file" PGSERVICE=backup pg_dump -Fc \
         | age -r "$BACKUP_AGE_RECIPIENT" -o "$temp_file"
 else
     docker compose exec -T db pg_dump -U bdp_app -d bdp_orders -Fc \

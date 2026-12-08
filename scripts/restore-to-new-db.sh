@@ -14,6 +14,7 @@ USAGE
 fi
 
 backup_file="$1"
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 [[ -r "$backup_file" ]] || { echo "Backup file is not readable." >&2; exit 2; }
 [[ -r "$BACKUP_AGE_IDENTITY" ]] || {
     echo "Backup identity is not readable." >&2
@@ -22,6 +23,7 @@ backup_file="$1"
 command -v age >/dev/null
 command -v pg_restore >/dev/null
 command -v psql >/dev/null
+command -v python3 >/dev/null
 
 service_dir="$(mktemp -d)"
 chmod 0700 "$service_dir"
@@ -31,68 +33,8 @@ cleanup_service() {
 }
 trap cleanup_service EXIT
 
-# Parse the secret URL from the environment into a protected libpq service file.
-# This keeps the password out of psql/pg_restore process arguments.
-recovery_database="$(python3 - "$service_file" <<'PY'
-import os
-import sys
-from urllib.parse import parse_qsl, unquote, urlsplit
-
-parsed = urlsplit(os.environ["RECOVERY_DATABASE_URL"])
-if parsed.scheme not in {"postgres", "postgresql", "postgresql+psycopg"}:
-    raise SystemExit("RECOVERY_DATABASE_URL must use PostgreSQL")
-if not parsed.hostname or not parsed.username or not parsed.path.strip("/"):
-    raise SystemExit("RECOVERY_DATABASE_URL must specify host, user and database")
-if parsed.fragment:
-    raise SystemExit("RECOVERY_DATABASE_URL must not contain a fragment")
-
-values = {
-    "host": parsed.hostname,
-    "port": str(parsed.port or 5432),
-    "dbname": unquote(parsed.path.lstrip("/")),
-    "user": unquote(parsed.username),
-}
-if parsed.password is not None:
-    values["password"] = unquote(parsed.password)
-
-allowed_query_keys = {
-    "application_name",
-    "channel_binding",
-    "connect_timeout",
-    "gssencmode",
-    "keepalives",
-    "keepalives_count",
-    "keepalives_idle",
-    "keepalives_interval",
-    "options",
-    "sslcert",
-    "sslcrl",
-    "sslcrldir",
-    "sslkey",
-    "sslmode",
-    "sslpassword",
-    "sslrootcert",
-    "target_session_attrs",
-    "tcp_user_timeout",
-}
-for key, value in parse_qsl(parsed.query, keep_blank_values=True):
-    if key not in allowed_query_keys or key in values:
-        raise SystemExit(f"Unsupported PostgreSQL URL parameter: {key}")
-    values[key] = value
-
-def quote_conninfo(value):
-    if any(char in value for char in "\r\n\x00"):
-        raise SystemExit("PostgreSQL connection values may not contain line breaks")
-    return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'"
-
-with open(sys.argv[1], "w", encoding="utf-8") as service_file:
-    service_file.write("[recovery]\n")
-    for key, value in values.items():
-        service_file.write(f"{key}={quote_conninfo(value)}\n")
-os.chmod(sys.argv[1], 0o600)
-print(values["dbname"])
-PY
-)"
+recovery_database="$(PG_SERVICE_URL="$RECOVERY_DATABASE_URL" \
+    python3 "$script_dir/write-pg-service.py" "$service_file" recovery)"
 export PGSERVICEFILE="$service_file"
 export PGSERVICE=recovery
 
@@ -126,7 +68,7 @@ checksum_file="$backup_file.sha256"
 age -d -i "$BACKUP_AGE_IDENTITY" "$backup_file" | pg_restore --list >/dev/null
 age -d -i "$BACKUP_AGE_IDENTITY" "$backup_file" \
     | pg_restore --dbname "$recovery_database" \
-        --single-transaction --exit-on-error --no-owner
+        --single-transaction --exit-on-error --no-owner --no-acl
 
 printf '%s restore=success target=%s backup=%s\n' \
     "$(date -u +%FT%TZ)" "$recovery_database" "$(basename "$backup_file")"

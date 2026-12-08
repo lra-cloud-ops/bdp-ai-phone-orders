@@ -52,7 +52,9 @@ Restaura solo en una base nueva y aislada. El nombre debe terminar en
 El script comprueba el checksum, valida el archivo cifrado y restaura en una
 transacción. La URL de recuperación se lee del entorno y se convierte en un
 archivo libpq temporal con permisos `0600`; no se pasa como argumento a
-`psql` ni a `pg_restore`.
+`psql` ni a `pg_restore`. Los backups cubren una base individual, no roles ni
+configuración global del servidor; provisiona el usuario y permisos necesarios
+en el destino antes del simulacro.
 
 Al recuperar una copia offsite, descarga tanto el archivo `.dump.age` como su
 archivo `.dump.age.sha256` adyacente y mantenlos en el mismo directorio antes
