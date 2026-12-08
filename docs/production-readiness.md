@@ -59,6 +59,10 @@ infraestructura o decisiones del propietario del producto.
   `RETELL_API_KEY` y una ventana de cinco minutos. La ruta falla cerrada con
   `501` sin crear pedidos hasta que se especifique y pruebe el mapeo del evento
   Retell al modelo interno. No conectar a tráfico real todavía.
+- **Local, hecho:** los esquemas de entrada rechazan campos desconocidos y
+  normalizan espacios en campos de texto; así una diferencia entre el payload
+  de un cliente y el contrato declarado produce `422` en vez de perder datos
+  silenciosamente. Hay pruebas de API para estos casos.
 - **Pendiente de validación externa:** confirmar el mapeo de campos, eventos
   requeridos, reintentos y garantías de entrega en el entorno de la cuenta.
 - **Local, hecho:** CI para dependencias bloqueadas, Ruff, paridad de migraciones

@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 OrderStatus = Literal[
     "received",
@@ -12,11 +12,15 @@ OrderStatus = Literal[
 
 
 class OrderItem(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
     name: str = Field(min_length=1, max_length=100)
     quantity: int = Field(gt=0, le=100)
 
 
 class OrderCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
     customer_name: str = Field(min_length=1, max_length=100)
     order_type: Literal["pickup", "delivery"]
     delivery_address: str | None = Field(
@@ -42,10 +46,14 @@ class OrderCreate(BaseModel):
 
 
 class OrderStatusUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
     status: OrderStatus
 
 
 class OrderResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
     order_id: str
     status: OrderStatus
     customer_name: str

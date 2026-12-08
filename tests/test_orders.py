@@ -172,6 +172,62 @@ def test_create_order_invalid_order_type(client):
     assert response.status_code == 422
 
 
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {
+            "customer_name": "Ana",
+            "order_type": "pickup",
+            "phone_number": "+34123456789",
+            "items": [{"name": "Hamburguesa", "quantity": 1}],
+        },
+        {
+            "customer_name": "Ana",
+            "order_type": "pickup",
+            "items": [
+                {
+                    "name": "Hamburguesa",
+                    "quantity": 1,
+                    "modifiers": ["sin cebolla"],
+                }
+            ],
+        },
+    ],
+)
+def test_create_order_rejects_unknown_fields(client, payload):
+    response = client.post("/orders", json=payload)
+
+    assert response.status_code == 422
+
+
+def test_create_order_rejects_whitespace_only_required_strings(client):
+    response = client.post(
+        "/orders",
+        json={
+            "customer_name": "   ",
+            "order_type": "pickup",
+            "items": [{"name": "Hamburguesa", "quantity": 1}],
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_create_order_strips_surrounding_whitespace(client):
+    response = client.post(
+        "/orders",
+        json={
+            "customer_name": " Ana Pérez ",
+            "order_type": "pickup",
+            "items": [{"name": " Hamburguesa ", "quantity": 1}],
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["customer_name"] == "Ana Pérez"
+    assert response.json()["items"][0]["name"] == "Hamburguesa"
+
+
 def test_list_orders(client):
     client.post(
         "/orders",

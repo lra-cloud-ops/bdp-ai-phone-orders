@@ -51,8 +51,11 @@ Content-Type: application/json
 
 `order_type` admite `pickup` o `delivery`. Los pedidos a domicilio requieren
 dirección y los de recogida no deben incluirla. Cada artículo requiere nombre y
-cantidad positiva de hasta 100. Las respuestas incluyen `order_id`, `status`,
-datos del cliente y artículos.
+cantidad positiva de hasta 100. Los campos de texto recortan espacios al inicio
+y al final; si un campo obligatorio queda vacío, la API responde `422`. También
+responde `422` ante campos no definidos, incluidos los de cada artículo, para
+evitar descartar silenciosamente datos que aún no forman parte del contrato.
+Las respuestas incluyen `order_id`, `status`, datos del cliente y artículos.
 
 ## Cambiar estado
 
