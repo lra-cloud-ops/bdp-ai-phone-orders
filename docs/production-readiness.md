@@ -31,13 +31,13 @@ infraestructura o decisiones del propietario del producto.
   `838aa3b`.
 - **Pendiente:** revisar y actualizar periódicamente los digests de imágenes,
   `uv` y dependencias bloqueadas para recibir parches de seguridad.
-- **Pendiente:** elegir y aprobar el entorno de producción, provisionar
-  PostgreSQL gestionado o aceptar formalmente el servidor de un solo nodo,
-  TLS, copias de seguridad cifradas y restauraciones ensayadas. Hay una receta
-  de despliegue para un solo servidor y scripts de backup/restauración con age
-  validados en CI; falta acordar rollback y recuperación, configurar el remoto
-  offsite, credenciales, alertas, cron y ejecutar un simulacro en el entorno
-  elegido.
+- **Pendiente:** elegir y aprobar el entorno de producción: la receta Compose
+  actual opera PostgreSQL en un único servidor; usar PostgreSQL gestionado
+  requiere una configuración de despliegue separada con `DATABASE_URL` y
+  validación TLS. Faltan TLS/DNS aprobados, política cifrada de backups y
+  restauraciones ensayadas. Los scripts de backup/restauración con age pasan
+  CI; falta acordar rollback y recuperación, configurar el remoto offsite,
+  credenciales, alertas, cron y ejecutar un simulacro en el entorno elegido.
 - **Pendiente:** exigir checks y revisión antes de integrar cambios en `main`.
   GitHub devolvió `403` al consultar la protección de rama: el plan actual exige
   GitHub Pro o hacer público el repositorio. No se ha cambiado el plan ni la

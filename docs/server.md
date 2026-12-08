@@ -23,8 +23,13 @@ cp .env.example .env
 Configura `API_KEY`, `POSTGRES_PASSWORD` y, si vas a validar webhooks de Retell,
 `RETELL_API_KEY` marcada para webhooks en `.env`. Usa secretos únicos. La configuración genera la URL
 de conexión codificando la contraseña, así que admite caracteres especiales.
-El valor `DATABASE_URL` de `.env` se sustituye por la dirección interna del
-contenedor PostgreSQL al arrancar la API.
+En esta receta de un solo servidor, `DATABASE_HOST=db` indica al runtime que
+construya la URL para el contenedor PostgreSQL usando `POSTGRES_PASSWORD`.
+Cuando se usa una base gestionada, configura `DATABASE_URL` directamente,
+omite `DATABASE_HOST` y exige `sslmode=verify-full`; la URL directa no se
+reescribe. Esta receta Compose sigue incluyendo PostgreSQL local, por lo que un
+despliegue gestionado requiere una configuración Compose que no arranque ese
+servicio.
 
 Puedes generar valores compatibles con URL y Compose con:
 

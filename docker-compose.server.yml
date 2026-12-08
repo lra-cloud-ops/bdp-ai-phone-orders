@@ -21,6 +21,7 @@ services:
       - .env
     environment:
       APP_ENV: production
+      DATABASE_HOST: db
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m

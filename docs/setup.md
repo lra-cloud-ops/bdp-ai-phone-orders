@@ -18,7 +18,7 @@ Copia `.env.example` a `.env` y sustituye los valores de ejemplo por secretos
 | `API_KEY` | Credencial para `/orders` |
 | `RETELL_API_KEY` | API key de Retell marcada para webhooks; opcional para arrancar la API |
 
-La contraseña dentro de `DATABASE_URL` debe coincidir con
+En el entorno local, la contraseña dentro de `DATABASE_URL` debe coincidir con
 `POSTGRES_PASSWORD`. Si contiene caracteres reservados de URL, codifícalos como
 URL. El puerto PostgreSQL de Compose solo se publica en `127.0.0.1`.
 
