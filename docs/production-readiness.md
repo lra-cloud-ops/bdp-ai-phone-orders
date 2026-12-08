@@ -22,6 +22,10 @@ infraestructura o decisiones del propietario del producto.
 - **Local, hecho:** CI usa dependencias bloqueadas, Ruff, migraciones Alembic
   contra PostgreSQL 17 y las pruebas existentes. Su ejecución remota queda
   pendiente de publicar la rama y recibir el resultado de GitHub Actions.
+- **Local, hecho:** workflows de seguridad para análisis de código CodeQL,
+  secretos en el historial y archivos actuales, dependencias Python e imagen
+  Docker (Trivy bloquea HIGH/CRITICAL). Se ejecutan en PR y semanalmente para
+  seguridad; falta observar su primer resultado remoto.
 - **Pendiente:** revisar y actualizar periódicamente los digests de imágenes,
   `uv` y dependencias bloqueadas para recibir parches de seguridad.
 - **Pendiente:** elegir entorno de producción, provisionar PostgreSQL gestionado,
