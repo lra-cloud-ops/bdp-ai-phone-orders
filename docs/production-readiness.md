@@ -21,21 +21,23 @@ infraestructura o decisiones del propietario del producto.
   use las mismas imágenes. Caddy limita cuerpos HTTP a 1 MiB para rechazar
   peticiones excesivas antes de enviarlas a la API; CI valida el Caddyfile.
 - **Local, hecho:** CI usa dependencias bloqueadas y Ruff, aplica migraciones
-  Alembic contra PostgreSQL 17, comprueba que modelos y migraciones coincidan y
-  ejecuta las pruebas de pedidos contra PostgreSQL. CI y análisis de seguridad
-  pasaron en GitHub para `2c41c48`.
+  Alembic contra PostgreSQL 17, comprueba que modelos y migraciones coincidan,
+  ejecuta las pruebas de pedidos contra PostgreSQL y hace un ciclo de backup y
+  restauración cifrados. CI pasó en GitHub para `838aa3b`.
 - **Local, hecho:** workflows de seguridad para análisis de código CodeQL,
   secretos en el historial y archivos actuales, dependencias Python e imagen
   Docker (Trivy bloquea HIGH/CRITICAL). Se ejecutan en PR y semanalmente para
   seguridad; CodeQL, Gitleaks, pip-audit y Trivy pasaron en GitHub para
-  `2c41c48`.
+  `838aa3b`.
 - **Pendiente:** revisar y actualizar periódicamente los digests de imágenes,
   `uv` y dependencias bloqueadas para recibir parches de seguridad.
-- **Pendiente:** elegir entorno de producción, provisionar PostgreSQL gestionado,
-  TLS, copias de seguridad cifradas y restauraciones ensayadas. No hay receta de
-  despliegue ni política de recuperación acordadas. Hay scripts de backup y
-  restauración cifrados con age que se validan en CI; falta configurar el remoto
-  offsite, credenciales, alertas, cron y ejecutar un simulacro aislado.
+- **Pendiente:** elegir y aprobar el entorno de producción, provisionar
+  PostgreSQL gestionado o aceptar formalmente el servidor de un solo nodo,
+  TLS, copias de seguridad cifradas y restauraciones ensayadas. Hay una receta
+  de despliegue para un solo servidor y scripts de backup/restauración con age
+  validados en CI; falta acordar rollback y recuperación, configurar el remoto
+  offsite, credenciales, alertas, cron y ejecutar un simulacro en el entorno
+  elegido.
 - **Pendiente:** exigir checks y revisión antes de integrar cambios en `main`.
   GitHub devolvió `403` al consultar la protección de rama: el plan actual exige
   GitHub Pro o hacer público el repositorio. No se ha cambiado el plan ni la
@@ -60,10 +62,11 @@ infraestructura o decisiones del propietario del producto.
 - **Pendiente de validación externa:** confirmar el mapeo de campos, eventos
   requeridos, reintentos y garantías de entrega en el entorno de la cuenta.
 - **Local, hecho:** CI para dependencias bloqueadas, Ruff, paridad de migraciones
-  y pruebas contra PostgreSQL; la ejecución remota pasó para `2c41c48`. Falta
+  y pruebas contra PostgreSQL; la ejecución remota pasó para `838aa3b`. Falta
   acordar publicación de artefactos y rollback.
 - **Local, hecho:** documentar ejecución, configuración, API, arquitectura y
-  límites actuales.
+  límites actuales. La documentación de arquitectura identifica el despliegue
+  de un solo servidor y el estado real de la ruta Retell.
 
 ## P2: escalabilidad y operación del servicio
 
