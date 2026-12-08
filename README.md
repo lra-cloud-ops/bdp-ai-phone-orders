@@ -21,6 +21,12 @@ La API queda en `http://localhost:8000`; OpenAPI en `/docs`. Consulta
 [Configuración](docs/setup.md), [API](docs/bdp-api.md) y
 [arquitectura](docs/architecture.md).
 
+## Servidor en lracloudops.com
+
+Hay una configuración Docker para servir la API en `https://api.lracloudops.com`
+con TLS automático de Caddy. Consulta [despliegue en este ordenador](docs/server.md)
+para configurar DNS, el router y arrancar los servicios.
+
 ## Estado y alcance
 
 La aplicación implementa pedidos, autenticación por claves, idempotencia y una
