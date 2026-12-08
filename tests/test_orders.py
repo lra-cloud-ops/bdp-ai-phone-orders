@@ -2,6 +2,7 @@ import asyncio
 import hashlib
 import hmac
 import json
+import os
 import time
 from uuid import uuid4
 
@@ -26,11 +27,15 @@ def configure_test_api_key(monkeypatch):
 
 @pytest.fixture
 def client(monkeypatch):
-    engine = create_engine(
-        "sqlite://",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
+    test_database_url = os.getenv("TEST_DATABASE_URL")
+    if test_database_url:
+        engine = create_engine(test_database_url)
+    else:
+        engine = create_engine(
+            "sqlite://",
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+        )
 
     TestingSessionLocal = sessionmaker(
         bind=engine,

@@ -20,9 +20,11 @@ infraestructura o decisiones del propietario del producto.
   fijados; PostgreSQL y Caddy también usan digests para que el mismo commit
   use las mismas imágenes. Caddy limita cuerpos HTTP a 1 MiB para rechazar
   peticiones excesivas antes de enviarlas a la API; CI valida el Caddyfile.
-- **Local, hecho:** CI usa dependencias bloqueadas, Ruff, migraciones Alembic
-  contra PostgreSQL 17 y las pruebas existentes. CI pasó en GitHub para
-  `ab9030a`; se mantiene como check de PR.
+- **Local, hecho:** CI usa dependencias bloqueadas y Ruff, aplica migraciones
+  Alembic contra PostgreSQL 17, comprueba que modelos y migraciones coincidan y
+  ejecuta las pruebas de pedidos contra PostgreSQL. CI y análisis de seguridad
+  pasaron en GitHub para `fe48e1d`; esta ampliación de las pruebas está pendiente
+  de su primera ejecución remota.
 - **Local, hecho:** workflows de seguridad para análisis de código CodeQL,
   secretos en el historial y archivos actuales, dependencias Python e imagen
   Docker (Trivy bloquea HIGH/CRITICAL). Se ejecutan en PR y semanalmente para
@@ -52,9 +54,9 @@ infraestructura o decisiones del propietario del producto.
   Retell al modelo interno. No conectar a tráfico real todavía.
 - **Pendiente de validación externa:** confirmar el mapeo de campos, eventos
   requeridos, reintentos y garantías de entrega en el entorno de la cuenta.
-- **Local, hecho:** CI para dependencias bloqueadas, Ruff, migraciones y pruebas.
-  La ejecución remota pasó para `ab9030a`; falta acordar publicación de
-  artefactos y rollback.
+- **Local, hecho:** CI para dependencias bloqueadas, Ruff, paridad de migraciones
+  y pruebas contra PostgreSQL; falta validar la ampliación en GitHub y acordar
+  publicación de artefactos y rollback.
 - **Local, hecho:** documentar ejecución, configuración, API, arquitectura y
   límites actuales.
 
