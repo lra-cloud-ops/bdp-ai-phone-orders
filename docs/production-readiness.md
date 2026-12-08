@@ -23,12 +23,13 @@ infraestructura o decisiones del propietario del producto.
 - **Local, hecho:** CI usa dependencias bloqueadas y Ruff, aplica migraciones
   Alembic contra PostgreSQL 17, comprueba que modelos y migraciones coincidan,
   ejecuta las pruebas de pedidos contra PostgreSQL y hace un ciclo de backup y
-  restauración cifrados. CI pasó en GitHub para `838aa3b`.
+  restauración cifrados. La ejecución actual está en los checks del
+  [PR #6](https://github.com/lra-cloud-ops/bdp-ai-phone-orders/pull/6).
 - **Local, hecho:** workflows de seguridad para análisis de código CodeQL,
   secretos en el historial y archivos actuales, dependencias Python e imagen
   Docker (Trivy bloquea HIGH/CRITICAL). Se ejecutan en PR y semanalmente para
-  seguridad; CodeQL, Gitleaks, pip-audit y Trivy pasaron en GitHub para
-  `838aa3b`.
+  seguridad; CodeQL, Gitleaks, pip-audit y Trivy pasaron en los checks actuales
+  del [PR #6](https://github.com/lra-cloud-ops/bdp-ai-phone-orders/pull/6).
 - **Pendiente:** revisar y actualizar periódicamente los digests de imágenes,
   `uv` y dependencias bloqueadas para recibir parches de seguridad.
 - **Pendiente:** elegir y aprobar el entorno de producción: la receta Compose
@@ -66,7 +67,8 @@ infraestructura o decisiones del propietario del producto.
 - **Pendiente de validación externa:** confirmar el mapeo de campos, eventos
   requeridos, reintentos y garantías de entrega en el entorno de la cuenta.
 - **Local, hecho:** CI para dependencias bloqueadas, Ruff, paridad de migraciones
-  y pruebas contra PostgreSQL; la ejecución remota pasó para `838aa3b`. Falta
+  y pruebas contra PostgreSQL; la ejecución remota está en los checks del
+  [PR #6](https://github.com/lra-cloud-ops/bdp-ai-phone-orders/pull/6). Falta
   acordar publicación de artefactos y rollback.
 - **Local, hecho:** documentar ejecución, configuración, API, arquitectura y
   límites actuales. La documentación de arquitectura identifica el despliegue
