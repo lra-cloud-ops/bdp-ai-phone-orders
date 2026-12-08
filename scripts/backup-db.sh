@@ -6,26 +6,32 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 backup_remote="${BACKUP_REMOTE:-}"
 retention_days="${BACKUP_RETENTION_DAYS:-30}"
 alert_url="${BACKUP_ALERT_WEBHOOK:-}"
+unset BACKUP_ALERT_WEBHOOK
 temp_file=""
 checksum_tmp=""
 service_dir=""
+alert_config_tmp=""
 umask 077
 
 cleanup() {
     [[ -z "$temp_file" ]] || rm -f -- "$temp_file"
     [[ -z "$checksum_tmp" ]] || rm -f -- "$checksum_tmp"
     [[ -z "$service_dir" ]] || rm -rf -- "$service_dir"
+    [[ -z "$alert_config_tmp" ]] || rm -f -- "$alert_config_tmp"
 }
 
 notify_failure() {
     local rc=$?
     trap - ERR
     if [[ -n "$alert_url" ]] && command -v curl >/dev/null 2>&1; then
-        curl --fail --silent --show-error --max-time 10 \
-            -H 'Content-Type: application/json' \
-            --data '{"text":"BDP database backup failed; inspect the protected backup log."}' \
-            "$alert_url" >/dev/null 2>&1 || true
+        if alert_config_tmp="$(mktemp)"; then
+            if printf '%s' "$alert_url" \
+                | python3 "$script_dir/write-curl-config.py" "$alert_config_tmp"; then
+                curl -q --config "$alert_config_tmp" >/dev/null 2>&1 || true
+            fi
+        fi
     fi
+    alert_url=""
     printf '%s backup=failed exit=%s\n' "$(date -u +%FT%TZ)" "$rc" >&2
     exit "$rc"
 }

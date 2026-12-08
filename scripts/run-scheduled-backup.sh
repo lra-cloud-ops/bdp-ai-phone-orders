@@ -2,6 +2,7 @@
 set -Eeuo pipefail
 
 config_file="${BACKUP_CONFIG_FILE:-/etc/bdp-ai-phone-orders/backup.env}"
+umask 077
 [[ -r "$config_file" ]] || {
     echo "Protected backup configuration is unreadable: $config_file" >&2
     exit 2
