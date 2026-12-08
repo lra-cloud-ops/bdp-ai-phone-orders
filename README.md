@@ -29,12 +29,16 @@ para configurar DNS, el router y arrancar los servicios.
 
 ## Estado y alcance
 
-La aplicación implementa pedidos, autenticación por claves, idempotencia y una
-ruta de entrada para Retell. La integración con el sistema BDP externo todavía
-no está implementada. Antes de producción hacen falta despliegue gestionado,
-CI, gestión de secretos, observabilidad, política de privacidad y validar los
-contratos reales de los proveedores. El plan priorizado está en
-[docs/production-readiness.md](docs/production-readiness.md).
+La aplicación implementa pedidos, autenticación por claves e idempotencia. La
+ruta de Retell valida la firma, pero aún no crea pedidos porque falta el mapeo
+de eventos; la integración con BDP externo todavía no está implementada. Antes
+de producción hacen falta contrato probado con BDP y Retell, despliegue y
+recuperación operables, controles de acceso, observabilidad y política de
+privacidad. El estado priorizado está en
+[preparación para producción](docs/production-readiness.md) y el descubrimiento
+BDP en [docs/bdp-integration-discovery.md](docs/bdp-integration-discovery.md).
+Los procedimientos de recuperación están en
+[docs/backup-and-restore.md](docs/backup-and-restore.md).
 
 ## Comprobaciones locales
 

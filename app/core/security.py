@@ -17,7 +17,7 @@ def verify_api_key(
 ) -> None:
     expected_api_key = os.getenv("API_KEY")
 
-    if not expected_api_key:
+    if not expected_api_key or expected_api_key.startswith("cambiar_por_"):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Autenticación de API no configurada",

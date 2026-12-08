@@ -1,80 +1,75 @@
+import hashlib
 import hmac
 import os
-from collections.abc import Generator
-from pathlib import Path
+import re
+import time
 
-from dotenv import load_dotenv
-from fastapi import APIRouter, Depends, Header, HTTPException, status
-from sqlalchemy.orm import Session
-
-from app.db.session import SessionLocal
-from app.schemas.order import OrderCreate, OrderResponse
-from app.services.orders import IdempotencyConflict, create_order
-
-# Cargar siempre el mismo archivo .env del proyecto.
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-ENV_FILE = PROJECT_ROOT / ".env"
-
-load_dotenv(dotenv_path=ENV_FILE, override=False)
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 
 router = APIRouter(
     prefix="/integrations/retell",
     tags=["Retell AI"],
 )
 
+SIGNATURE_PATTERN = re.compile(r"v=(\d+),d=([0-9a-f]{64})")
+SIGNATURE_TOLERANCE_MS = 5 * 60 * 1000
 
-def get_db() -> Generator[Session, None, None]:
-    db = SessionLocal()
 
+def verify_retell_signature(raw_body: bytes, signature: str, api_key: str) -> bool:
+    """Verify Retell's HMAC-SHA256 signature and reject stale deliveries."""
+    match = SIGNATURE_PATTERN.fullmatch(signature)
+    if match is None:
+        return False
+
+    timestamp, digest = match.groups()
     try:
-        yield db
-    finally:
-        db.close()
+        timestamp_ms = int(timestamp)
+    except ValueError:
+        return False
+
+    now_ms = int(time.time() * 1000)
+    if abs(now_ms - timestamp_ms) > SIGNATURE_TOLERANCE_MS:
+        return False
+
+    expected = hmac.new(
+        api_key.encode("utf-8"),
+        raw_body + timestamp.encode("ascii"),
+        hashlib.sha256,
+    ).hexdigest()
+    return hmac.compare_digest(expected, digest)
 
 
-def verify_retell_token(
-    x_retell_token: str | None = Header(
-        default=None,
-        alias="X-Retell-Token",
-    ),
+async def verify_retell_webhook(
+    request: Request,
+    x_retell_signature: str | None = Header(default=None, alias="X-Retell-Signature"),
 ) -> None:
-    expected_token = os.getenv("RETELL_API_KEY")
-
-    if not expected_token:
+    api_key = os.getenv("RETELL_API_KEY", "")
+    if not api_key or api_key.startswith("cambiar_por_"):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Autenticación de Retell no configurada",
         )
 
-    if not x_retell_token or not hmac.compare_digest(
-        x_retell_token,
-        expected_token,
+    raw_body = await request.body()
+    if not x_retell_signature or not verify_retell_signature(
+        raw_body,
+        x_retell_signature,
+        api_key,
     ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Credenciales de Retell inválidas",
+            detail="Firma de Retell inválida",
         )
 
 
 @router.post(
     "/orders",
-    response_model=OrderResponse,
-    status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(verify_retell_token)],
+    status_code=status.HTTP_501_NOT_IMPLEMENTED,
+    dependencies=[Depends(verify_retell_webhook)],
 )
-def receive_retell_order(
-    order: OrderCreate,
-    idempotency_key: str = Header(
-        alias="Idempotency-Key",
-        min_length=1,
-        max_length=128,
-    ),
-    db: Session = Depends(get_db),
-) -> OrderResponse:
-    try:
-        return create_order(db, order, idempotency_key)
-    except IdempotencyConflict:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="La clave de idempotencia ya se utilizó con otro pedido",
-        ) from None
+async def receive_retell_order() -> None:
+    """Fail closed until the real Retell event to order mapping is specified."""
+    raise HTTPException(
+        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+        detail="La integración de pedidos Retell todavía no está implementada",
+    )

@@ -6,7 +6,11 @@
   comprobación de salud que verifica PostgreSQL.
 - `app/api/orders.py` ofrece creación, consulta y transición de estado protegidas
   por `X-API-Key`.
-- `app/api/retell.py` recibe pedidos de Retell mediante `X-Retell-Token`.
+- `app/api/retell.py` valida `X-Retell-Signature` con el cuerpo crudo y la
+  `RETELL_API_KEY`; tras validar responde `501` hasta definir el mapeo de
+  eventos a pedidos.
+- `RequestContextMiddleware` asigna un ID a cada petición y registra método,
+  ruta, estado y duración sin guardar cuerpos ni credenciales.
 - `app/schemas/` valida las entradas y salidas con Pydantic.
 - `app/services/orders.py` persiste pedidos, calcula el hash canónico del
   contenido y aplica la idempotencia dentro de la restricción única de la base.
@@ -14,6 +18,9 @@
   de Alembic.
 - `docker-compose.yml` ejecuta PostgreSQL localmente; la API se ejecuta en el
   entorno Python del host.
+- `docker-compose.server.yml` ejecuta PostgreSQL, la API y Caddy para un
+  despliegue de un solo servidor. Caddy termina TLS y es el único servicio que
+  publica puertos; el procedimiento está en [`server.md`](server.md).
 
 ## Flujo de creación
 
@@ -31,7 +38,9 @@ para detectar cambios concurrentes.
 
 ## Límites actuales
 
-Los módulos `app/integrations/bdp.py` y `mock_bdp.py` aún no implementan la
-integración con el sistema BDP. No hay cola de trabajos, separación por
-restaurante ni mecanismos de auditoría operativa. La API y PostgreSQL se
-despliegan por separado y este repositorio no define un despliegue de producción.
+`app/integrations/bdp.py` aún no implementa la integración con el sistema BDP.
+No hay cola de trabajos, separación por restaurante ni mecanismos de auditoría
+operativa. La configuración de un solo servidor no sustituye un despliegue de
+producción aprobado: siguen pendientes el entorno, el rollback, la gestión de
+secretos, la operación de backups offsite y los controles de acceso por
+restaurante.

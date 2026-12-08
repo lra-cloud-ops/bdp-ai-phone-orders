@@ -1,4 +1,9 @@
 import asyncio
+import hashlib
+import hmac
+import json
+import os
+import time
 from uuid import uuid4
 
 import anyio.to_thread
@@ -22,11 +27,15 @@ def configure_test_api_key(monkeypatch):
 
 @pytest.fixture
 def client(monkeypatch):
-    engine = create_engine(
-        "sqlite://",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
+    test_database_url = os.getenv("TEST_DATABASE_URL")
+    if test_database_url:
+        engine = create_engine(test_database_url)
+    else:
+        engine = create_engine(
+            "sqlite://",
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+        )
 
     TestingSessionLocal = sessionmaker(
         bind=engine,
@@ -51,7 +60,7 @@ def client(monkeypatch):
     monkeypatch.setattr(anyio.to_thread, "run_sync", run_sync_inline)
 
     class SyncASGIClient:
-        def request(self, method, url, *, headers=None, json=None):
+        def request(self, method, url, *, headers=None, json=None, content=None):
             request_headers = {
                 "X-API-Key": TEST_API_KEY,
                 "Idempotency-Key": str(uuid4()),
@@ -68,6 +77,7 @@ def client(monkeypatch):
                         url,
                         headers=request_headers,
                         json=json,
+                        content=content,
                     )
 
             return asyncio.run(send_request())
@@ -160,6 +170,62 @@ def test_create_order_invalid_order_type(client):
     )
 
     assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {
+            "customer_name": "Ana",
+            "order_type": "pickup",
+            "phone_number": "+34123456789",
+            "items": [{"name": "Hamburguesa", "quantity": 1}],
+        },
+        {
+            "customer_name": "Ana",
+            "order_type": "pickup",
+            "items": [
+                {
+                    "name": "Hamburguesa",
+                    "quantity": 1,
+                    "modifiers": ["sin cebolla"],
+                }
+            ],
+        },
+    ],
+)
+def test_create_order_rejects_unknown_fields(client, payload):
+    response = client.post("/orders", json=payload)
+
+    assert response.status_code == 422
+
+
+def test_create_order_rejects_whitespace_only_required_strings(client):
+    response = client.post(
+        "/orders",
+        json={
+            "customer_name": "   ",
+            "order_type": "pickup",
+            "items": [{"name": "Hamburguesa", "quantity": 1}],
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_create_order_strips_surrounding_whitespace(client):
+    response = client.post(
+        "/orders",
+        json={
+            "customer_name": " Ana Pérez ",
+            "order_type": "pickup",
+            "items": [{"name": " Hamburguesa ", "quantity": 1}],
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["customer_name"] == "Ana Pérez"
+    assert response.json()["items"][0]["name"] == "Hamburguesa"
 
 
 def test_list_orders(client):
@@ -366,3 +432,48 @@ def test_update_order_status_without_api_key(client):
     )
 
     assert response.status_code == 401
+
+
+def test_retell_endpoint_rejects_missing_signature(client, monkeypatch):
+    monkeypatch.setenv("RETELL_API_KEY", "webhook-test-key-with-sufficient-length")
+
+    response = client.post("/integrations/retell/orders", content=b"{}")
+
+    assert response.status_code == 401
+
+
+def test_retell_endpoint_rejects_stale_signature(client, monkeypatch):
+    api_key = "webhook-test-key-with-sufficient-length"
+    monkeypatch.setenv("RETELL_API_KEY", api_key)
+    body = b"{}"
+    timestamp = str(int(time.time() * 1000) - 6 * 60 * 1000)
+    digest = hmac.new(
+        api_key.encode(), body + timestamp.encode(), hashlib.sha256
+    ).hexdigest()
+
+    response = client.post(
+        "/integrations/retell/orders",
+        headers={"X-Retell-Signature": f"v={timestamp},d={digest}"},
+        content=body,
+    )
+
+    assert response.status_code == 401
+
+
+def test_retell_endpoint_does_not_create_orders_without_mapping(client, monkeypatch):
+    api_key = "webhook-test-key-with-sufficient-length"
+    monkeypatch.setenv("RETELL_API_KEY", api_key)
+    body = json.dumps({"event": "call_analyzed", "call": {}}, separators=(",", ":")).encode()
+    timestamp = str(int(time.time() * 1000))
+    digest = hmac.new(
+        api_key.encode(), body + timestamp.encode(), hashlib.sha256
+    ).hexdigest()
+
+    response = client.post(
+        "/integrations/retell/orders",
+        headers={"X-Retell-Signature": f"v={timestamp},d={digest}"},
+        content=body,
+    )
+
+    assert response.status_code == 501
+    assert client.get("/orders").json() == []
