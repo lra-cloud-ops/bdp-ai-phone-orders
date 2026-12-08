@@ -23,13 +23,12 @@ infraestructura o decisiones del propietario del producto.
 - **Local, hecho:** CI usa dependencias bloqueadas y Ruff, aplica migraciones
   Alembic contra PostgreSQL 17, comprueba que modelos y migraciones coincidan y
   ejecuta las pruebas de pedidos contra PostgreSQL. CI y análisis de seguridad
-  pasaron en GitHub para `fe48e1d`; esta ampliación de las pruebas está pendiente
-  de su primera ejecución remota.
+  pasaron en GitHub para `2c41c48`.
 - **Local, hecho:** workflows de seguridad para análisis de código CodeQL,
   secretos en el historial y archivos actuales, dependencias Python e imagen
   Docker (Trivy bloquea HIGH/CRITICAL). Se ejecutan en PR y semanalmente para
   seguridad; CodeQL, Gitleaks, pip-audit y Trivy pasaron en GitHub para
-  `ab9030a`.
+  `2c41c48`.
 - **Pendiente:** revisar y actualizar periódicamente los digests de imágenes,
   `uv` y dependencias bloqueadas para recibir parches de seguridad.
 - **Pendiente:** elegir entorno de producción, provisionar PostgreSQL gestionado,
@@ -55,8 +54,8 @@ infraestructura o decisiones del propietario del producto.
 - **Pendiente de validación externa:** confirmar el mapeo de campos, eventos
   requeridos, reintentos y garantías de entrega en el entorno de la cuenta.
 - **Local, hecho:** CI para dependencias bloqueadas, Ruff, paridad de migraciones
-  y pruebas contra PostgreSQL; falta validar la ampliación en GitHub y acordar
-  publicación de artefactos y rollback.
+  y pruebas contra PostgreSQL; la ejecución remota pasó para `2c41c48`. Falta
+  acordar publicación de artefactos y rollback.
 - **Local, hecho:** documentar ejecución, configuración, API, arquitectura y
   límites actuales.
 
